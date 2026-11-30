@@ -338,14 +338,27 @@ describe('AmenityGrid', () => {
     });
 
     it('a single-photo tile keeps the plain "View photos" label', () => {
-      const one: HotelFeature = { feature_type: 'facility', name: { en: 'Library', kr: '도서관' }, images: [{ original: 'https://example.com/lib.jpg' }] };
+      const one: HotelFeature = {
+        feature_type: 'facility',
+        name: { en: 'Library', kr: '도서관' },
+        images: [{ original: 'https://example.com/lib.jpg' }],
+      };
       render(<AmenityGrid features={[one]} />);
       expect(screen.getByTestId('amenity-thumb-0')).toBeTruthy();
       expect(screen.getByText('View photos')).toBeTruthy();
     });
 
     it('sorts photo tiles first, keeping order within each group; text tiles get no thumbnail', () => {
-      render(<AmenityGrid features={[featureWithoutImages, facilityWithImages, featureWithNullDescription, amenityWithImages]} />);
+      render(
+        <AmenityGrid
+          features={[
+            featureWithoutImages,
+            facilityWithImages,
+            featureWithNullDescription,
+            amenityWithImages,
+          ]}
+        />,
+      );
       const names = screen.getAllByRole('listitem').map((li) => li.textContent ?? '');
       expect(names[0]).toContain('Spa');
       expect(names[1]).toContain('Airport Transfer');
