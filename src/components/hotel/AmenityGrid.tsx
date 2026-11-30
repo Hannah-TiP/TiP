@@ -32,7 +32,10 @@ function AmenityIcon({ icon }: { icon?: string | null }) {
   return <span className="text-[22px] text-gold">{resolved.char}</span>;
 }
 
-export default function AmenityGrid({ features }: AmenityGridProps) {
+export default function AmenityGrid({ features: input }: AmenityGridProps) {
+  // SMA-913: photo-bearing tiles first (admin order kept within each group) so a
+  // text-only tile never sits beside a taller photo tile as an empty box.
+  const features = [...input.filter(hasPhotos), ...input.filter((f) => !hasPhotos(f))];
   const { t, lang } = useLanguage();
   const [openFeatureIndex, setOpenFeatureIndex] = useState<number | null>(null);
 
@@ -47,21 +50,37 @@ export default function AmenityGrid({ features }: AmenityGridProps) {
           const photoBearing = hasPhotos(feature);
 
           if (photoBearing) {
+            const photoCount = feature.images!.length;
             return (
               <li key={`${feature.feature_type}-${index}`}>
                 <button
                   type="button"
                   onClick={() => setOpenFeatureIndex(index)}
-                  className="flex w-full flex-col items-center gap-2 border border-gray-border bg-white px-3 py-5 text-center transition-colors hover:border-gold hover:bg-gray-light"
+                  className="group flex h-full w-full flex-col overflow-hidden border border-gray-border bg-white text-center transition-colors hover:border-gold"
                   data-testid={`amenity-photo-button-${index}`}
                 >
-                  <AmenityIcon icon={feature.icon} />
-                  <span className="text-[13px] tracking-[0.5px] text-gray-text">{name}</span>
-                  {description && (
-                    <span className="line-clamp-2 text-[11px] text-gray-text">{description}</span>
-                  )}
-                  <span className="text-[11px] tracking-[0.5px] uppercase text-gold">
-                    {t('hotel.amenity_view_photos')}
+                  {/* SMA-913: the first photo as a thumbnail — a label alone hid the photos. */}
+                  <span className="relative block aspect-[4/3] w-full overflow-hidden bg-gray-light">
+                    <Image
+                      src={getImageUrl(feature.images![0])}
+                      alt={name}
+                      fill
+                      sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, 25vw"
+                      className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      data-testid={`amenity-thumb-${index}`}
+                    />
+                  </span>
+                  <span className="flex flex-1 flex-col items-center gap-2 px-3 py-4">
+                    <AmenityIcon icon={feature.icon} />
+                    <span className="text-[13px] tracking-[0.5px] text-gray-text">{name}</span>
+                    {description && (
+                      <span className="line-clamp-2 text-[11px] text-gray-text">{description}</span>
+                    )}
+                    <span className="text-[11px] tracking-[0.5px] uppercase text-gold">
+                      {photoCount > 1
+                        ? t('hotel.room_view_photos').replace('{count}', String(photoCount))
+                        : t('hotel.amenity_view_photos')}
+                    </span>
                   </span>
                 </button>
               </li>

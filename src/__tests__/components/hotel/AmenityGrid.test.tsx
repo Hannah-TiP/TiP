@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element, @typescript-eslint/no-unused-vars */
 import type { ImgHTMLAttributes } from 'react';
-import { cleanup, render, screen, fireEvent } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AmenityGrid from '@/components/hotel/AmenityGrid';
 import type { HotelFeature } from '@/types/hotel';
@@ -122,7 +122,7 @@ describe('AmenityGrid', () => {
     expect(button.tagName).toBe('BUTTON');
     expect(screen.getByText('Airport Transfer')).toBeTruthy();
     expect(screen.getByText('🚗')).toBeTruthy();
-    expect(screen.getByText('View photos')).toBeTruthy();
+    expect(screen.getByText('View 2 photos')).toBeTruthy();
 
     // Modal should not be open yet
     expect(screen.queryByTestId('modal-backdrop')).toBeNull();
@@ -151,7 +151,8 @@ describe('AmenityGrid', () => {
     fireEvent.click(button);
 
     expect(screen.getByTestId('modal-backdrop')).toBeTruthy();
-    const images = screen.getAllByRole('img');
+    // All three photos in the modal (the tile's thumbnail sits outside it).
+    const images = within(screen.getByTestId('modal-dialog')).getAllByRole('img');
     expect(images.length).toBe(3);
   });
 
@@ -326,5 +327,31 @@ describe('AmenityGrid', () => {
     const modalDialog = screen.getByTestId('modal-dialog');
     const descriptionParagraph = modalDialog.querySelector('p');
     expect(descriptionParagraph).toBeNull();
+  });
+
+  describe('photo thumbnails (SMA-913)', () => {
+    it('shows the first photo as a thumbnail on a photo-bearing tile', () => {
+      render(<AmenityGrid features={[facilityWithImages]} />);
+      const thumb = screen.getByTestId('amenity-thumb-0') as HTMLImageElement;
+      expect(thumb.getAttribute('src')).toBe('https://example.com/spa1.jpg');
+      expect(screen.getByText('View 3 photos')).toBeTruthy();
+    });
+
+    it('a single-photo tile keeps the plain "View photos" label', () => {
+      const one: HotelFeature = { feature_type: 'facility', name: { en: 'Library', kr: '도서관' }, images: [{ original: 'https://example.com/lib.jpg' }] };
+      render(<AmenityGrid features={[one]} />);
+      expect(screen.getByTestId('amenity-thumb-0')).toBeTruthy();
+      expect(screen.getByText('View photos')).toBeTruthy();
+    });
+
+    it('sorts photo tiles first, keeping order within each group; text tiles get no thumbnail', () => {
+      render(<AmenityGrid features={[featureWithoutImages, facilityWithImages, featureWithNullDescription, amenityWithImages]} />);
+      const names = screen.getAllByRole('listitem').map((li) => li.textContent ?? '');
+      expect(names[0]).toContain('Spa');
+      expect(names[1]).toContain('Airport Transfer');
+      expect(names[2]).toContain('Breakfast Included');
+      expect(names[3]).toContain('Free WiFi');
+      expect(screen.queryByTestId('amenity-thumb-2')).toBeNull();
+    });
   });
 });
