@@ -20,6 +20,7 @@ const COPY = {
       kr: '쿠키를 사용하여 브라우징 경험을 향상하고 사이트 트래픽을 분석합니다. 허용할 쿠키 카테고리를 선택할 수 있습니다.',
     },
     acceptAll: { en: 'Accept All', kr: '모두 수락' },
+    rejectAll: { en: 'Reject All', kr: '모두 거부' },
     managePreferences: {
       en: 'Manage Preferences',
       kr: '환경설정 관리',
@@ -92,13 +93,15 @@ export default function CookieConsentBanner() {
                 <L s={COPY.banner.description} isEn={isEn} />
               </p>
             </div>
-            <div className="flex shrink-0 items-center gap-3">
+            <div className="flex shrink-0 flex-wrap items-center gap-3">
+              {/* Rejecting is as easy as accepting (SMA-920): same size and weight. */}
               <button
                 type="button"
-                onClick={() => setShowModal(true)}
-                className="h-10 rounded-full border border-green-dark/20 px-5 text-[13px] font-medium text-green-dark transition-colors hover:border-green-dark hover:bg-green-dark/5"
+                data-testid="cookie-reject-all"
+                onClick={consent.declineAll}
+                className="h-10 rounded-full bg-green-dark px-5 text-[13px] font-medium text-white transition-colors hover:bg-[#163427]"
               >
-                <L s={COPY.banner.managePreferences} isEn={isEn} />
+                <L s={COPY.banner.rejectAll} isEn={isEn} />
               </button>
               <button
                 type="button"
@@ -107,6 +110,13 @@ export default function CookieConsentBanner() {
                 className="h-10 rounded-full bg-green-dark px-5 text-[13px] font-medium text-white transition-colors hover:bg-[#163427]"
               >
                 <L s={COPY.banner.acceptAll} isEn={isEn} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowModal(true)}
+                className="h-10 rounded-full border border-green-dark/20 px-5 text-[13px] font-medium text-green-dark transition-colors hover:border-green-dark hover:bg-green-dark/5"
+              >
+                <L s={COPY.banner.managePreferences} isEn={isEn} />
               </button>
             </div>
           </div>
