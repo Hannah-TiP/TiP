@@ -16,7 +16,7 @@ const COPY = {
     kr: '시행일: 2026년 12월 1일',
   },
   intro: {
-    en: 'Travel in Your Pocket ("TiP") is a travel concierge service operated by Paris Class (주식회사 파리클래스, the "Company"). These Terms of Service ("Terms") set out the conditions for using the TiP website, app and related services (the "Service"). By using the Service, you agree to these Terms.',
+    en: 'Travel in Your Pocket ("TiP") is a travel concierge service operated by Paris Class Co., Ltd. (주식회사 파리클래스, the "Company"). These Terms of Service ("Terms") set out the conditions for using the TiP website, app and related services (the "Service"). By using the Service, you agree to these Terms.',
     kr: 'Travel in Your Pocket(이하 "TiP")은 주식회사 파리클래스(이하 "회사")가 운영하는 여행 컨시어지 서비스입니다. 본 이용약관(이하 "약관")은 TiP 웹사이트, 앱 및 관련 서비스(이하 "서비스")의 이용 조건을 정합니다. 서비스를 이용하시면 본 약관에 동의하는 것으로 봅니다.',
   },
   sections: [
@@ -103,7 +103,7 @@ const COPY = {
     {
       heading: { en: '12. Operator and Contact', kr: '12. 운영사 및 문의처' },
       body: {
-        en: 'Paris Class (주식회사 파리클래스)\n59 Seocho-daero 77-gil, Seocho-gu, Seoul 06611, Republic of Korea\nBusiness registration no. 887-86-03126\nMail-order business report no. 2023-서울중구-1031\nEmail: travelmate@travelinyourpocket.com\nPhone: +82 2-6013-7775\n\nFor questions about the Service or your bookings, contact us by email or phone.',
+        en: 'Paris Class Co., Ltd. (주식회사 파리클래스)\n59 Seocho-daero 77-gil, Seocho-gu, Seoul 06611, Republic of Korea\nBusiness registration no. 887-86-03126\nMail-order business report no. 2023-서울중구-1031\nEmail: travelmate@travelinyourpocket.com\nPhone: +82 2-6013-7775\n\nFor questions about the Service or your bookings, contact us by email or phone.',
         kr: '주식회사 파리클래스\n서울특별시 서초구 서초대로77길 59 (06611)\n사업자등록번호 887-86-03126\n통신판매업신고 2023-서울중구-1031\n이메일: travelmate@travelinyourpocket.com\n전화: 02-6013-7775\n\n서비스 이용 및 예약 관련 문의는 위 이메일 또는 전화로 접수하실 수 있습니다.',
       },
     },
