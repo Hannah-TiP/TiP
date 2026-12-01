@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import Script from 'next/script';
 import './globals.css';
 import { SessionProvider } from 'next-auth/react';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { UserProvider } from '@/contexts/UserContext';
 import Header from '@/components/Header';
 import CookieConsentBanner from '@/components/CookieConsentBanner';
+import ConsentGatedAnalytics from '@/components/ConsentGatedAnalytics';
 import { resolveServerLanguage } from '@/lib/detect-language';
 import { SITE_ORIGIN } from '@/lib/seo/locale';
 import { buildTravelAgencyJsonLd } from '@/lib/seo/signature-journey-jsonld';
@@ -33,20 +33,6 @@ export default async function RootLayout({
   return (
     <html lang={htmlLang} className="h-full">
       <head>
-        <Script
-          src="https://www.googletagmanager.com/gtag/js?id=G-VGKTCPVRSK"
-          strategy="afterInteractive"
-        />
-        <Script id="google-analytics" strategy="afterInteractive">
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag() { 
-              dataLayer.push(arguments);
-            }
-            gtag('js', new Date());
-            gtag('config', 'G-VGKTCPVRSK');
-          `}
-        </Script>
         {/* eslint-disable-next-line @next/next/no-page-custom-font -- App Router layout, not Pages Router */}
         <link
           href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap"
@@ -71,6 +57,7 @@ export default async function RootLayout({
                 {children}
               </div>
               <CookieConsentBanner />
+              <ConsentGatedAnalytics />
             </UserProvider>
           </LanguageProvider>
         </SessionProvider>

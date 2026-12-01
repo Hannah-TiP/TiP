@@ -17,8 +17,8 @@ function L({ s, isEn }: { s: Bilingual; isEn: boolean }) {
 const COPY = {
   title: { en: 'Privacy Policy', kr: '개인정보처리방침' },
   lastUpdated: {
-    en: 'Last updated: July 30, 2026',
-    kr: '최종 수정일: 2026년 7월 30일',
+    en: 'Last updated: December 1, 2026',
+    kr: '최종 수정일: 2026년 12월 1일',
   },
   intro: {
     en: 'Paris Class Co., Ltd. ("we," "us," or "our") operates the Travel in your Pocket platform (the "Service"). This Privacy Policy explains how we collect, use, disclose, and safeguard your personal information when you use our Service. Please read this policy carefully. If you do not agree with the terms of this Privacy Policy, please do not access the Service.',
@@ -91,8 +91,8 @@ const COPY = {
         kr: '6. 쿠키 및 추적 기술',
       },
       body: {
-        en: 'We use the following categories of cookies:\n\n- Necessary cookies: Required for core functionality (session management, security). These cannot be disabled.\n- Analytics cookies: Help us understand how visitors interact with our website. These are only activated with your consent.\n- Marketing cookies: Used to deliver relevant advertisements. These are only activated with your consent.\n\nYou can manage your cookie preferences at any time using the "Cookie Settings" link in the footer of our website.\n\n{TODO: List specific cookies and their purposes when analytics/marketing tools are implemented}',
-        kr: '당사는 다음과 같은 카테고리의 쿠키를 사용합니다:\n\n- 필수 쿠키: 핵심 기능(세션 관리, 보안)에 필요합니다. 비활성화할 수 없습니다.\n- 분석 쿠키: 방문자가 웹사이트와 상호작용하는 방식을 이해하는 데 도움이 됩니다. 귀하의 동의가 있을 때만 활성화됩니다.\n- 마케팅 쿠키: 관련 광고를 전달하는 데 사용됩니다. 귀하의 동의가 있을 때만 활성화됩니다.\n\n웹사이트 하단의 "쿠키 설정" 링크를 통해 언제든지 쿠키 환경설정을 관리할 수 있습니다.\n\n{TODO: 분석/마케팅 도구 도입 시 구체적인 쿠키 목록 및 용도 추가}',
+        en: 'The TiP website uses cookies that are needed to provide the Service, such as keeping you signed in and keeping the site secure. Analytics or advertising cookies that require prior consent are used only if you agree to them. You can reject optional cookies, or change or withdraw your consent, at any time from "Cookie Settings" at the bottom of the website.\n\nCookies we currently use:\n\n- Necessary (TiP): sign-in session and security (CSRF protection) cookies. Kept for your sign-in session.\n- Analytics (Google LLC, Google Analytics 4): cookies named _ga and _ga_… that measure site visits. Used only with your consent, and kept for up to 2 years (your browser may shorten this).\n- Advertising: none at present.\n\nYour cookie choice is stored in your browser\'s local storage. The TiP mobile app does not use any analytics or advertising SDK.',
+        kr: "TiP 웹사이트는 로그인 상태 유지와 보안 등 서비스 제공에 필요한 쿠키를 사용합니다. 사전 동의가 필요한 분석 또는 광고 쿠키는 이용자가 동의한 경우에만 사용합니다. 사이트 하단의 '쿠키 설정'에서 선택 쿠키를 거부하거나 기존 동의를 변경·철회할 수 있습니다.\n\n현재 사용 중인 쿠키:\n\n- 필수 쿠키 (TiP): 로그인 세션 유지와 보안(CSRF 방지)을 위한 쿠키로, 로그인 세션 동안 보관됩니다.\n- 분석 쿠키 (Google LLC, Google Analytics 4): 방문 통계를 측정하는 _ga, _ga_로 시작하는 쿠키입니다. 동의한 경우에만 사용되며 최대 2년간 보관됩니다(브라우저 정책에 따라 더 짧을 수 있습니다).\n- 광고 쿠키: 현재 사용하지 않습니다.\n\n쿠키 선택 내용은 이용자 브라우저의 로컬 저장소에 저장됩니다. TiP 모바일 앱은 분석 또는 광고 SDK를 사용하지 않습니다.",
       },
     },
     {

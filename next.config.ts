@@ -9,6 +9,19 @@ const nextConfig: NextConfig = {
   // Enable standalone output for Docker deployment
   output: 'standalone',
 
+  // SMA-921: keep the staging site out of search results. Matched on the Host
+  // header so production is never affected; robots.txt stays crawlable so
+  // search engines can see the noindex and drop already-indexed staging URLs.
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'staging.travelinyourpocket.com' }],
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+    ];
+  },
+
   images: {
     remotePatterns: [
       {
