@@ -4,7 +4,11 @@ import AppleLogo from '@/components/icons/AppleLogo';
 import { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { startGoogleRedirect } from '@/lib/google-oauth';
-import { APPLE_SERVICES_ID, startSocialRedirect } from '@/lib/social-oauth';
+import {
+  APPLE_SERVICES_ID,
+  isSocialProviderVisible,
+  startSocialRedirect,
+} from '@/lib/social-oauth';
 import type { SocialProvider } from '@/lib/social-oauth';
 import { LUCIDE_ICONS } from '@/lib/lucide-icons';
 
@@ -107,7 +111,7 @@ export default function SignInModal({ isOpen, onClose }: SignInModalProps) {
             >
               <AppleLogo className="h-5 w-5" />
             </button>
-            {KAKAO_REST_API_KEY && (
+            {isSocialProviderVisible('kakao') && KAKAO_REST_API_KEY && (
               <button
                 type="button"
                 onClick={() => handleSocialClick('kakao')}
@@ -123,7 +127,7 @@ export default function SignInModal({ isOpen, onClose }: SignInModalProps) {
                 </svg>
               </button>
             )}
-            {NAVER_CLIENT_ID && (
+            {isSocialProviderVisible('naver') && NAVER_CLIENT_ID && (
               <button
                 type="button"
                 onClick={() => handleSocialClick('naver')}
