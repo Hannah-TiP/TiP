@@ -20,6 +20,18 @@
 export type SocialProvider = 'kakao' | 'naver' | 'apple';
 
 /**
+ * The redirect providers whose buttons the sign-in UI shows (SMA-948). Kakao
+ * and Naver are hidden, not removed: their callbacks, env keys, translations
+ * and backend support all stay, so re-enabling one is adding it here. Google
+ * has its own flow and button and is not gated by this list.
+ */
+export const VISIBLE_SOCIAL_PROVIDERS: readonly SocialProvider[] = ['apple'];
+
+export function isSocialProviderVisible(provider: SocialProvider): boolean {
+  return VISIBLE_SOCIAL_PROVIDERS.includes(provider);
+}
+
+/**
  * Sign in with Apple on the web (SMA-720) uses the Services ID, grouped under
  * the iOS app's App ID so one Apple user is one TiP account on both. Public,
  * not a secret — hence a constant, not a NEXT_PUBLIC_* build arg.

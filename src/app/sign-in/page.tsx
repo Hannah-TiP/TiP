@@ -9,7 +9,11 @@ import { buildAuthRedirectUrl, isSafeRedirectPath } from '@/lib/redirect-validat
 import GoogleSignInButton from '@/components/GoogleSignInButton';
 import SocialSignInButtons from '@/components/SocialSignInButtons';
 import { startGoogleRedirect } from '@/lib/google-oauth';
-import { APPLE_SERVICES_ID, startSocialRedirect } from '@/lib/social-oauth';
+import {
+  APPLE_SERVICES_ID,
+  isSocialProviderVisible,
+  startSocialRedirect,
+} from '@/lib/social-oauth';
 import type { SocialProvider } from '@/lib/social-oauth';
 import { useInAppBrowser } from '@/lib/in-app-browser';
 import PasswordInput from '@/components/PasswordInput';
@@ -85,9 +89,9 @@ function SignInForm() {
     });
   };
 
-  const showKakao = !!KAKAO_REST_API_KEY && !webview.inApp;
-  const showNaver = !!NAVER_CLIENT_ID && !webview.inApp;
-  const showApple = !webview.inApp;
+  const showKakao = isSocialProviderVisible('kakao') && !!KAKAO_REST_API_KEY && !webview.inApp;
+  const showNaver = isSocialProviderVisible('naver') && !!NAVER_CLIENT_ID && !webview.inApp;
+  const showApple = isSocialProviderVisible('apple') && !webview.inApp;
   const showAnySocial =
     (!!GOOGLE_CLIENT_ID && !webview.inApp) || showKakao || showNaver || showApple;
 
