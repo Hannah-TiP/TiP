@@ -20,6 +20,25 @@ test.describe('Cookie consent banner', () => {
     await expect(banner).not.toBeVisible();
   });
 
+  test('Reject All dismisses the banner and keeps Google Analytics off (SMA-920)', async ({
+    page,
+  }) => {
+    const gaRequests: string[] = [];
+    page.on('request', (r) => {
+      if (/googletagmanager\.com|google-analytics\.com/.test(r.url())) gaRequests.push(r.url());
+    });
+    await gotoPage(page, '/about');
+
+    await page.getByTestId('cookie-reject-all').click();
+    await expect(page.getByTestId('cookie-consent-banner')).not.toBeVisible();
+    const stored = await page.evaluate(() => localStorage.getItem('tip-cookie-consent'));
+    expect(JSON.parse(stored ?? '{}')).toMatchObject({ analytics: false, marketing: false });
+
+    await page.reload();
+    await expect(page.getByTestId('cookie-consent-banner')).not.toBeVisible();
+    expect(gaRequests).toEqual([]);
+  });
+
   test('banner does not reappear after accepting and reloading', async ({ page }) => {
     await gotoPage(page, '/about');
 
@@ -93,7 +112,11 @@ test.describe('Legal pages', () => {
     await expect(page).toHaveURL(/terms-of-service/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Terms of Service');
     await expect(page.getByRole('heading', { name: 'Eligibility' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Bookings and Payments' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Bookings, Payments and Exchange Rates' }),
+    ).toBeVisible();
+    // SMA-919: no placeholder text may reach the public page.
+    await expect(page.getByText('TODO')).toHaveCount(0);
   });
 });
 
