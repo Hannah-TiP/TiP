@@ -357,3 +357,29 @@ export interface RequestHumanResponse {
 export interface VoiceTranscription {
   text: string;
 }
+
+/**
+ * Streaming send (SMA-967/970): `POST /trips/{trip_id}/messages/stream`
+ * answers with Server-Sent Events. Payload shapes mirror the dicts the
+ * backend `stream_message` emits; `done` carries `SendAIChatMessageData`.
+ */
+export type AIChatStreamStage =
+  | 'searching_hotels'
+  | 'searching_activities'
+  | 'searching_restaurants'
+  | 'updating_trip';
+
+/** `status` event — a slow step is running. */
+export interface AIChatStreamStatus {
+  stage: string;
+}
+
+/** `delta` event — text to append to the reply being shown. */
+export interface AIChatStreamDelta {
+  text: string;
+}
+
+/** `error` event — the turn failed after the user's message was saved. */
+export interface AIChatStreamError {
+  message: string;
+}

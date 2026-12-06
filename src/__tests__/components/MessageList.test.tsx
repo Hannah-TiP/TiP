@@ -451,3 +451,38 @@ describe('MessageList load older messages (SMA-288)', () => {
     expect(container.scrollTop).toBe(100);
   });
 });
+
+describe('MessageList streaming reply (SMA-970)', () => {
+  it('shows typing dots, then the streamed text in place of them, plus the status line', () => {
+    const { rerender } = render(
+      <MessageList messages={[makeMessage()]} isLoading={true} streamStatus="Searching hotels…" />,
+    );
+    expect(screen.queryByTestId('streaming-reply')).toBeNull();
+    expect(screen.getByTestId('stream-status').textContent).toBe('Searching hotels…');
+
+    rerender(
+      <MessageList
+        messages={[makeMessage()]}
+        isLoading={true}
+        streamingText="Here are **three**"
+      />,
+    );
+    const reply = screen.getByTestId('streaming-reply');
+    expect(reply.textContent).toContain('Here are three');
+    expect(reply.querySelector('strong')?.textContent).toBe('three');
+    expect(screen.queryByTestId('stream-status')).toBeNull();
+  });
+
+  it('renders no streaming bubble once the turn is over', () => {
+    render(
+      <MessageList
+        messages={[makeMessage()]}
+        isLoading={false}
+        streamingText="stale"
+        streamStatus="stale"
+      />,
+    );
+    expect(screen.queryByTestId('streaming-reply')).toBeNull();
+    expect(screen.queryByTestId('stream-status')).toBeNull();
+  });
+});

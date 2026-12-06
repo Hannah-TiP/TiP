@@ -22,13 +22,15 @@ import {
 import type {
   AIChatSessionMetadata,
   AIChatSessionWithTrip,
+  AIChatStreamStage,
   SendAIChatMessageData,
   PendingMessage,
   AIChatWidgetResponse,
   ChatAttachment,
 } from '@/types/ai-chat';
 import { uploadChatAttachment } from '@/lib/chat-attachment-upload';
-import { useLanguage } from '@/contexts/LanguageContext';
+import { ConciergeStreamError, sendConciergeMessage } from '@/lib/concierge-stream';
+import { useLanguage, type TranslationKeys } from '@/contexts/LanguageContext';
 import { usePreviewMode } from '@/hooks/usePreviewMode';
 import {
   emptyMessageStore,
@@ -41,6 +43,14 @@ import {
   type ChatMessageStore,
 } from '@/lib/chat-message-store';
 import { isNewChatRequest, NEW_CHAT_PARAM } from '@/lib/concierge-links';
+
+// SMA-970: progress line shown while a slow step of the turn runs.
+const STREAM_STAGE_KEYS: Record<AIChatStreamStage, TranslationKeys> = {
+  searching_hotels: 'chat.stream_status.searching_hotels',
+  searching_activities: 'chat.stream_status.searching_activities',
+  searching_restaurants: 'chat.stream_status.searching_restaurants',
+  updating_trip: 'chat.stream_status.updating_trip',
+};
 
 function sortSessions(
   bundles: AIChatSessionWithTrip[],
@@ -109,6 +119,9 @@ function ConciergeContent() {
   const [highlightedFields, setHighlightedFields] = useState<string[]>([]);
   const [highlightToken, setHighlightToken] = useState(0);
   const [pendingMessage, setPendingMessage] = useState<PendingMessage | null>(null);
+  // SMA-970: the reply as Jenny writes it, and the slow step running (if any).
+  const [streamingText, setStreamingText] = useState('');
+  const [streamStage, setStreamStage] = useState<AIChatStreamStage | null>(null);
 
   const sessions = useMemo(
     () => sortSessions(rawSessions, detailsByTripId),
@@ -415,7 +428,7 @@ function ConciergeContent() {
     setError(null);
 
     try {
-      const response = await apiClient.sendMessage(
+      const data: SendAIChatMessageData = await sendConciergeMessage(
         tripId,
         attachment
           ? {
@@ -432,14 +445,24 @@ function ConciergeContent() {
               include_draft: isPreview,
             },
         lang,
+        {
+          onUserMessage: (userMessage) => {
+            setPendingMessage(null);
+            setMessageStore((prev) => mergeMessages(prev, [userMessage]));
+          },
+          onStatus: setStreamStage,
+          onText: (text) => {
+            setStreamingText(text);
+            // Writing again means the slow step finished.
+            if (text) setStreamStage(null);
+          },
+        },
       );
 
-      const data: SendAIChatMessageData | undefined = response.data;
-      if (!data) {
-        throw new Error('Missing message response data');
-      }
-
       setPendingMessage(null);
+      // The saved reply below replaces the streamed preview.
+      setStreamingText('');
+      setStreamStage(null);
 
       setMessageStore((prev) =>
         mergeMessages(
@@ -512,12 +535,27 @@ function ConciergeContent() {
     } catch (err) {
       console.error('[Concierge] Failed to send message:', err);
       setPendingMessage(null);
+      if (err instanceof ConciergeStreamError) {
+        // The user's message was saved before the turn failed, so never
+        // rethrow (an attachment retry would send it twice) — show the error
+        // and resync the thread with what the backend actually stored.
+        setError(err.backendMessage ?? t('chat.stream_interrupted'));
+        try {
+          const history = await apiClient.getChatHistory(tripId, undefined, lang);
+          setMessageStore((prev) => mergeMessages(prev, history));
+        } catch (refetchErr) {
+          console.error('[Concierge] Failed to refetch messages:', refetchErr);
+        }
+        return;
+      }
       // Attachment sends rethrow: the composer shows the (backend-localized)
       // error and keeps the file + caption for a retry.
       if (attachment) throw err;
       setError('Failed to send message. Please try again.');
     } finally {
       setIsLoading(false);
+      setStreamingText('');
+      setStreamStage(null);
     }
   }
 
@@ -706,6 +744,8 @@ function ConciergeContent() {
             hasOlderMessages={hasOlderMessages}
             isLoadingOlder={isLoadingOlder}
             onLoadOlder={loadOlderMessages}
+            streamingText={streamingText}
+            streamStatus={streamStage ? t(STREAM_STAGE_KEYS[streamStage]) : null}
           />
           {activeSession && (
             <RequestHumanCTA

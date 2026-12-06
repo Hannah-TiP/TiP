@@ -15,6 +15,10 @@ interface MessageListProps {
   hasOlderMessages?: boolean;
   isLoadingOlder?: boolean;
   onLoadOlder?: () => void;
+  /** Reply text streamed so far while a turn runs (SMA-970). */
+  streamingText?: string;
+  /** Localized progress line for a slow step (e.g. "Searching hotels…"). */
+  streamStatus?: string | null;
 }
 
 const NEAR_BOTTOM_THRESHOLD_PX = 100;
@@ -27,6 +31,8 @@ export default function MessageList({
   hasOlderMessages = false,
   isLoadingOlder = false,
   onLoadOlder,
+  streamingText = '',
+  streamStatus = null,
 }: MessageListProps) {
   const { t } = useLanguage();
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -120,6 +126,14 @@ export default function MessageList({
     }
   }, [messages, pendingMessage, isLoading, scrollToBottom]);
 
+  // Keep a streaming reply in view as it grows — unless the user scrolled up
+  // to read history. No state change here, so no re-render per delta.
+  useEffect(() => {
+    if (streamingText && isNearBottomRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
+    }
+  }, [streamingText]);
+
   if (messages.length === 0 && !isLoading && !pendingMessage) {
     return (
       <div className="flex-1 overflow-y-auto px-4 md:px-[60px] py-[32px] flex items-center justify-center">
@@ -198,7 +212,23 @@ export default function MessageList({
           </div>
         )}
 
-        {isLoading && (
+        {isLoading && streamingText && (
+          <div data-testid="streaming-reply">
+            <MessageBubble
+              message={{
+                id: 0,
+                user_id: 0,
+                trip_id: 0,
+                role: 'assistant',
+                message_type: 'text',
+                content: streamingText,
+              }}
+              isUser={false}
+            />
+          </div>
+        )}
+
+        {isLoading && !streamingText && (
           <div className="flex gap-3">
             <div className="h-8 px-3 rounded-full bg-[#1E3D2F] text-white flex items-center justify-center text-xs font-bold shrink-0 whitespace-nowrap">
               {t('chat.concierge_avatar')}
@@ -220,6 +250,16 @@ export default function MessageList({
               </div>
             </div>
           </div>
+        )}
+
+        {isLoading && streamStatus && (
+          <p
+            className="font-inter text-xs text-gray-500 ml-1 animate-pulse"
+            data-testid="stream-status"
+            role="status"
+          >
+            {streamStatus}
+          </p>
         )}
 
         <div ref={messagesEndRef} />
