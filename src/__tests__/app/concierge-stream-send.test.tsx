@@ -9,6 +9,7 @@ import type {
 } from '@/types/ai-chat';
 import type { Trip } from '@/types/trip';
 import type { ConciergeStreamHandlers } from '@/lib/concierge-stream';
+import { ApiError } from '@/lib/api-error';
 
 // SMA-970: the concierge page drives the streamed reply into the REAL
 // MessageList, applies `done` like the non-streaming response, and resyncs
@@ -75,7 +76,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.mocked(apiClient.listChatSessions).mockResolvedValue([bundle]);
-  vi.mocked(apiClient.getChatHistory).mockResolvedValue([]);
+  vi.mocked(apiClient.getChatHistory).mockResolvedValue([message(9, 'assistant', 'Hello!')]);
   vi.mocked(sendConciergeMessage).mockReset();
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -114,6 +115,8 @@ describe('Concierge — streaming send (SMA-970)', () => {
       expect.objectContaining({ content: 'Hotels in Paris?', message_type: 'text' }),
       'en',
       expect.any(Object),
+      // Newest shown id (history 9) is the lost-send baseline; AI mode expects a reply.
+      { baselineMessageId: 9, expectReply: true },
     );
 
     act(() => {
@@ -161,6 +164,18 @@ describe('Concierge — streaming send (SMA-970)', () => {
     // Once on chat open, once to resync after the failed turn.
     expect(apiClient.getChatHistory).toHaveBeenCalledTimes(2);
     expect(apiClient.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('a rejected send shows the same error as before and is not retried', async () => {
+    vi.mocked(sendConciergeMessage).mockRejectedValue(new ApiError('Trip not found', 403));
+
+    await send('Hotels in Paris?');
+
+    await waitFor(() =>
+      expect(screen.getByText('Failed to send message. Please try again.')).toBeTruthy(),
+    );
+    expect(sendConciergeMessage).toHaveBeenCalledTimes(1);
+    expect(apiClient.getChatHistory).toHaveBeenCalledTimes(1);
   });
 
   it('shows the localized interruption notice when the stream just dropped', async () => {

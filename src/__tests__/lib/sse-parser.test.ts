@@ -44,6 +44,21 @@ describe('createSseParser (SMA-970)', () => {
     ]);
   });
 
+  it('ignores `: ping` keep-alive comments between, inside and split across events', () => {
+    expect(
+      parse([
+        ': ping\n\n',
+        'event: delta\n: ping\ndata: {"text":"a"}\n\n',
+        ': pi',
+        'ng\r\n\r\n',
+        ': ping\n\nevent: done\ndata: {}\n\n: ping\n\n',
+      ]),
+    ).toEqual([
+      { event: 'delta', data: '{"text":"a"}' },
+      { event: 'done', data: '{}' },
+    ]);
+  });
+
   it('drops an event left incomplete at end of stream', () => {
     expect(parse(['event: delta\ndata: {"text":"x"}\n\nevent: done\ndata: {"tru'])).toEqual([
       { event: 'delta', data: '{"text":"x"}' },

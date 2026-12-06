@@ -6,15 +6,19 @@
  * `done` event carries exactly the non-streaming endpoint's
  * `SendAIChatMessageData`, so callers apply it through the same code path.
  *
- * Failure handling hinges on whether the user's message was saved:
- *  - BEFORE `user_message` (404 while the backend isn't deployed, a network
- *    error, a rejected request) nothing was saved, so we fall back to the
- *    regular non-streaming send — which also re-surfaces any backend error
- *    message exactly as today.
- *  - AFTER it, the message exists server-side; retrying would duplicate it.
- *    We throw `ConciergeStreamError` and the caller refetches the history.
+ * What happens when the stream doesn't reach `done`:
+ *  - Route unavailable (404/405, or a 2xx that isn't an event stream):
+ *    nothing was sent, so fall back to the regular non-streaming send.
+ *  - Rejected (any other non-2xx, e.g. 400/401/403/422/500): thrown as the
+ *    envelope's `message` exactly like `apiClient` does. Never resent.
+ *  - Outcome unknown before `user_message` (network drop, gateway
+ *    502/503/504, stream closed early): fetch the thread. If the message was
+ *    saved, poll for the reply instead of resending; if not, fall back.
+ *  - Failed after `user_message`: the message exists server-side, so throw
+ *    `ConciergeStreamError` and let the caller refetch. Never resent.
  */
 import { apiClient } from '@/lib/api-client';
+import { ApiError } from '@/lib/api-error';
 import { createSseParser, type SseEvent } from '@/lib/sse-parser';
 import type {
   AIChatMessage,
@@ -35,10 +39,26 @@ export interface ConciergeStreamHandlers {
   onText?: (text: string) => void;
 }
 
+export interface ConciergeSendOptions {
+  /**
+   * Newest message id the caller already shows. A user message newer than
+   * this with the same content is proof a lost send was saved.
+   */
+  baselineMessageId: number;
+  /** False in human-takeover mode: no AI reply follows the user message. */
+  expectReply: boolean;
+  /** Recovery poll cadence / deadline; overridable for tests. */
+  pollIntervalMs?: number;
+  pollTimeoutMs?: number;
+}
+
+export const RECOVERY_POLL_INTERVAL_MS = 3_000;
+export const RECOVERY_POLL_TIMEOUT_MS = 60_000;
+
 /**
- * The turn failed after the user's message was saved. `message` is the
- * backend's localized text from an `error` event, or null when the stream
- * just broke off.
+ * The turn failed after the user's message was saved. `backendMessage` is
+ * the backend's localized text from an `error` event, or null when the
+ * stream just broke off (or the reply never showed up while recovering).
  */
 export class ConciergeStreamError extends Error {
   readonly backendMessage: string | null;
@@ -61,12 +81,54 @@ function isKnownStage(stage: string): stage is AIChatStreamStage {
   return (KNOWN_STAGES as readonly string[]).includes(stage);
 }
 
-/** Internal: the stream failed before the user's message was saved. */
-class StreamNotStarted extends Error {}
+/** Internal: the stream route isn't there — safe to resend non-streaming. */
+class StreamUnavailable extends Error {}
+/** Internal: the request may or may not have been saved. */
+class StreamOutcomeUnknown extends Error {}
+
+const GATEWAY_STATUSES = [502, 503, 504];
 
 function streamUrl(tripId: number, language?: string): string {
   const base = `/api/ai-chat/trips/${tripId}/messages/stream`;
   return language ? `${base}?language=${encodeURIComponent(language)}` : base;
+}
+
+/** Same rejection handling as `apiClient.request` (401 event, envelope `message`). */
+async function rejectionError(response: Response): Promise<Error> {
+  if (response.status === 401) {
+    window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+  }
+  const error: { message?: string } = await response.json().catch(() => ({}));
+  if (error.message) return new ApiError(error.message, response.status);
+  return new Error('Request failed');
+}
+
+/**
+ * The user message this send created, if the thread already has it: the
+ * newest user message after `baselineId` carrying the same attachment,
+ * widget answer or text.
+ */
+export function findSavedUserMessage(
+  history: AIChatMessage[],
+  payload: SendAIChatMessageRequest,
+  baselineId: number,
+): AIChatMessage | null {
+  for (let i = history.length - 1; i >= 0; i--) {
+    const message = history[i];
+    if (message.role !== 'user' || message.id <= baselineId) continue;
+    if (payload.attachment) {
+      if (message.attachment?.file === payload.attachment.file) return message;
+    } else if (payload.widget_response) {
+      if (message.widget_response?.widget_id === payload.widget_response.widget_id) return message;
+    } else if ((message.content ?? '').trim() === (payload.content ?? '').trim()) {
+      return message;
+    }
+  }
+  return null;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 async function readStream(
@@ -76,10 +138,6 @@ async function readStream(
   handlers: ConciergeStreamHandlers,
 ): Promise<SendAIChatMessageData> {
   let userMessageSeen = false;
-  const fail = (message: string | null): never => {
-    if (!userMessageSeen) throw new StreamNotStarted(message ?? 'stream not started');
-    throw new ConciergeStreamError(message);
-  };
 
   let response: Response;
   try {
@@ -90,11 +148,18 @@ async function readStream(
       credentials: 'include',
     });
   } catch {
-    return fail(null);
+    throw new StreamOutcomeUnknown('network error');
   }
+  if (response.status === 404 || response.status === 405) {
+    throw new StreamUnavailable(`status ${response.status}`);
+  }
+  if (GATEWAY_STATUSES.includes(response.status)) {
+    throw new StreamOutcomeUnknown(`status ${response.status}`);
+  }
+  if (!response.ok) throw await rejectionError(response);
   const contentType = response.headers.get('Content-Type') ?? '';
-  if (!response.ok || !response.body || !contentType.includes('text/event-stream')) {
-    return fail(null);
+  if (!response.body || !contentType.includes('text/event-stream')) {
+    throw new StreamUnavailable(`not an event stream (${contentType})`);
   }
 
   // Mutated from the parser callback, so kept in an object (TS doesn't
@@ -136,6 +201,7 @@ async function readStream(
   const parser = createSseParser(handleEvent);
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
+  let readFailed = false;
   try {
     while (turn.done === null && turn.error === null) {
       const { value, done: ended } = await reader.read();
@@ -148,15 +214,60 @@ async function readStream(
     }
   } catch {
     // Network drop or malformed event JSON.
-    return fail(null);
+    readFailed = true;
   } finally {
     reader.cancel().catch(() => {});
   }
 
-  if (turn.done !== null) return turn.done;
-  // An `error` before `user_message` can't happen (the backend answers with a
-  // JSON error status instead), but `fail` treats it as "not started" anyway.
-  return fail(turn.error || null);
+  if (!readFailed && turn.done !== null) return turn.done;
+  if (userMessageSeen) throw new ConciergeStreamError(turn.error || null);
+  // Nothing confirmed the message was saved (an `error` event can't precede
+  // `user_message` — the backend answers with a JSON error status instead).
+  throw new StreamOutcomeUnknown('stream ended before user_message');
+}
+
+/**
+ * The send's outcome is unknown: if the thread already has the message,
+ * poll for the reply rather than resending it. Null = not saved.
+ */
+async function recoverSavedTurn(
+  tripId: number,
+  payload: SendAIChatMessageRequest,
+  language: string | undefined,
+  handlers: ConciergeStreamHandlers,
+  options: ConciergeSendOptions,
+): Promise<SendAIChatMessageData | null> {
+  const interval = options.pollIntervalMs ?? RECOVERY_POLL_INTERVAL_MS;
+  const deadline = Date.now() + (options.pollTimeoutMs ?? RECOVERY_POLL_TIMEOUT_MS);
+
+  const history = await apiClient.getChatHistory(tripId, undefined, language);
+  const userMessage = findSavedUserMessage(history, payload, options.baselineMessageId);
+  if (!userMessage) return null;
+  handlers.onUserMessage?.(userMessage);
+
+  const result = (assistant: AIChatMessage | null): SendAIChatMessageData => ({
+    user_message: userMessage,
+    assistant_message: assistant,
+    // Callers refetch the trip after every send; nothing to highlight.
+    trip: null,
+    trip_version: null,
+    field_updated: [],
+  });
+  const replyIn = (messages: AIChatMessage[]) =>
+    messages.find((m) => m.role !== 'user' && m.id > userMessage.id) ?? null;
+
+  let reply = replyIn(history);
+  if (reply || !options.expectReply) return result(reply);
+  while (Date.now() < deadline) {
+    await sleep(interval);
+    try {
+      reply = replyIn(await apiClient.getChatHistory(tripId, undefined, language));
+    } catch {
+      continue; // transient — keep polling until the deadline
+    }
+    if (reply) return result(reply);
+  }
+  throw new ConciergeStreamError(null);
 }
 
 /**
@@ -167,12 +278,18 @@ export async function sendConciergeMessage(
   tripId: number,
   payload: SendAIChatMessageRequest,
   language: string | undefined,
-  handlers: ConciergeStreamHandlers = {},
+  handlers: ConciergeStreamHandlers,
+  options: ConciergeSendOptions,
 ): Promise<SendAIChatMessageData> {
   try {
     return await readStream(tripId, payload, language, handlers);
   } catch (err) {
-    if (!(err instanceof StreamNotStarted)) throw err;
+    if (err instanceof StreamOutcomeUnknown) {
+      const recovered = await recoverSavedTurn(tripId, payload, language, handlers, options);
+      if (recovered) return recovered;
+    } else if (!(err instanceof StreamUnavailable)) {
+      throw err;
+    }
   }
   const response = await apiClient.sendMessage(tripId, payload, language);
   if (!response.data) throw new Error('Missing message response data');

@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import MessageList from '@/components/ai-chat/MessageList';
 import ChatInput from '@/components/ai-chat/ChatInput';
@@ -129,6 +129,12 @@ function ConciergeContent() {
   );
 
   const messages = useMemo(() => sortedMessages(messageStore), [messageStore]);
+  // Newest shown message id, read at send time (SMA-970 lost-send recovery).
+  // A ref so sends started from the bootstrap closure see the current thread.
+  const newestMessageIdRef = useRef(0);
+  useEffect(() => {
+    newestMessageIdRef.current = messages.reduce((max, m) => Math.max(max, m.id), 0);
+  }, [messages]);
 
   const activeSession = sessions.find((item) => item.session.id === activeSessionId) ?? null;
   const tripDetail = activeSession?.tripDetail ?? null;
@@ -456,6 +462,10 @@ function ConciergeContent() {
             // Writing again means the slow step finished.
             if (text) setStreamStage(null);
           },
+        },
+        {
+          baselineMessageId: newestMessageIdRef.current,
+          expectReply: targetSession.status !== 'human',
         },
       );
 
