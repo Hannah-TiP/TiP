@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import Footer from '@/components/Footer';
+import CardTag from '@/components/CardTag';
 import WishlistButton from '@/components/WishlistButton';
 import { apiClient } from '@/lib/api-client';
 import { getLocalizedText } from '@/types/common';
@@ -110,11 +111,12 @@ export default function WishlistPage() {
                     <div className="absolute right-3 top-3 z-10">
                       <WishlistButton hotelId={item.id} size="sm" />
                     </div>
-                    {item.star_rating && (
-                      <div className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-[10px] font-semibold tracking-wider text-green-dark backdrop-blur-sm">
-                        {item.star_rating} {t('wishlist.star_unit')}
-                      </div>
-                    )}
+                    <CardTag
+                      selected={item.is_selected}
+                      label={
+                        item.star_rating ? `${item.star_rating} ${t('wishlist.star_unit')}` : null
+                      }
+                    />
                   </div>
                 </Link>
                 <div className="p-5">

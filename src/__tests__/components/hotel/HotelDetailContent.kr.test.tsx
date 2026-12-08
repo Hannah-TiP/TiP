@@ -52,6 +52,7 @@ const hotel: Hotel = {
     en: 'A serene urban sanctuary.',
     kr: '고요한 도심 속 안식처.',
   },
+  is_selected: false,
   schema_version: 1,
 };
 

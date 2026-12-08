@@ -335,6 +335,8 @@ class ApiClient {
     city_id?: number;
     star_rating?: string;
     q?: string;
+    /** SMA-975: true = only Selected (Promotion +) hotels. */
+    selected?: boolean;
     language?: string;
     include_draft?: boolean;
     page?: number;
@@ -347,6 +349,7 @@ class ApiClient {
     if (params?.region_id !== undefined) searchParams.set('region_id', params.region_id.toString());
     if (params?.star_rating) searchParams.set('star_rating', params.star_rating);
     if (params?.q) searchParams.set('q', params.q);
+    if (params?.selected !== undefined) searchParams.set('selected', String(params.selected));
     if (params?.language) searchParams.set('language', params.language);
     if (params?.include_draft) searchParams.set('include_draft', 'true');
     if (params?.page !== undefined) searchParams.set('page', params.page.toString());
@@ -376,6 +379,8 @@ class ApiClient {
     city_id?: number;
     category?: string;
     kind?: ActivityKind;
+    /** SMA-975: true = only Selected (Promotion +) activities. */
+    selected?: boolean;
     language?: string;
     include_draft?: boolean;
     page?: number;
@@ -385,6 +390,7 @@ class ApiClient {
     if (params?.city_id !== undefined) searchParams.set('city_id', params.city_id.toString());
     if (params?.category) searchParams.set('category', params.category);
     if (params?.kind) searchParams.set('kind', params.kind);
+    if (params?.selected !== undefined) searchParams.set('selected', String(params.selected));
     if (params?.language) searchParams.set('language', params.language);
     if (params?.include_draft) searchParams.set('include_draft', 'true');
     if (params?.page !== undefined) searchParams.set('page', params.page.toString());

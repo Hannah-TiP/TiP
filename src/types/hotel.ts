@@ -82,6 +82,8 @@ export interface Hotel {
   slug: string;
   status: HotelStatus;
   star_rating?: HotelStarRating | null;
+  /** SMA-975: admin "Selected" switch — shown as "Promotion +", listed first. */
+  is_selected: boolean;
   name?: MultiLanguageString | null;
   address?: MultiLanguageString | null;
   geo?: GeoPoint | null;

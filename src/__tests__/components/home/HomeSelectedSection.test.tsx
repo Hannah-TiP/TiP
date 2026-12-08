@@ -1,0 +1,107 @@
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import HomeSelectedSection from '@/components/home/HomeSelectedSection';
+import { apiClient } from '@/lib/api-client';
+import type { Activity } from '@/types/activity';
+import type { PaginatedResult } from '@/types/common';
+import type { Hotel } from '@/types/hotel';
+
+// SMA-975: home "Selected" section — lists `selected=true` hotels and
+// activities, hidden entirely when both lists are empty.
+
+vi.mock('@/lib/api-client', () => ({
+  apiClient: { getHotels: vi.fn(), getActivities: vi.fn() },
+}));
+
+vi.mock('@/components/HotelCard', () => ({
+  default: ({ hotel }: { hotel: Hotel }) => <div data-testid="hotel-card">{hotel.slug}</div>,
+}));
+vi.mock('@/components/ActivityCard', () => ({
+  default: ({ activity }: { activity: Activity }) => (
+    <div data-testid="activity-card">{activity.slug}</div>
+  ),
+}));
+
+function page<T>(items: T[]): PaginatedResult<T> {
+  return { items, hasMore: false, total: items.length, page: 1 };
+}
+
+const selectedHotel: Hotel = {
+  id: 1,
+  slug: 'aman-tokyo',
+  status: 'published',
+  is_selected: true,
+  schema_version: 1,
+};
+
+const selectedActivity: Activity = {
+  id: 2,
+  slug: 'louvre-tour',
+  status: 'published',
+  is_selected: true,
+  schema_version: 1,
+};
+
+beforeEach(() => vi.clearAllMocks());
+afterEach(() => cleanup());
+
+describe('HomeSelectedSection (SMA-975)', () => {
+  it('requests only selected hotels and activities', async () => {
+    vi.mocked(apiClient.getHotels).mockResolvedValue(page<Hotel>([]));
+    vi.mocked(apiClient.getActivities).mockResolvedValue(page<Activity>([]));
+
+    render(<HomeSelectedSection />);
+
+    await waitFor(() => expect(apiClient.getActivities).toHaveBeenCalled());
+    expect(apiClient.getHotels).toHaveBeenCalledWith(expect.objectContaining({ selected: true }));
+    expect(apiClient.getActivities).toHaveBeenCalledWith(
+      expect.objectContaining({ selected: true }),
+    );
+  });
+
+  it('renders nothing when both lists are empty', async () => {
+    vi.mocked(apiClient.getHotels).mockResolvedValue(page<Hotel>([]));
+    vi.mocked(apiClient.getActivities).mockResolvedValue(page<Activity>([]));
+
+    const { container } = render(<HomeSelectedSection />);
+
+    await waitFor(() => expect(apiClient.getActivities).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(screen.queryByTestId('home-selected-section')).toBeNull();
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('renders nothing when both requests fail', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(apiClient.getHotels).mockRejectedValue(new Error('down'));
+    vi.mocked(apiClient.getActivities).mockRejectedValue(new Error('down'));
+
+    render(<HomeSelectedSection />);
+
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId('home-selected-section')).toBeNull();
+    spy.mockRestore();
+  });
+
+  it('shows the section with hotels and activities when selected items exist', async () => {
+    vi.mocked(apiClient.getHotels).mockResolvedValue(page([selectedHotel]));
+    vi.mocked(apiClient.getActivities).mockResolvedValue(page([selectedActivity]));
+
+    render(<HomeSelectedSection />);
+
+    expect(await screen.findByTestId('home-selected-section')).toBeTruthy();
+    expect(screen.getByText('Selected by TiP')).toBeTruthy();
+    expect(screen.getByTestId('home-selected-hotels').textContent).toContain('aman-tokyo');
+    expect(screen.getByTestId('home-selected-activities').textContent).toContain('louvre-tour');
+  });
+
+  it('shows the section with only the non-empty list', async () => {
+    vi.mocked(apiClient.getHotels).mockResolvedValue(page<Hotel>([]));
+    vi.mocked(apiClient.getActivities).mockResolvedValue(page([selectedActivity]));
+
+    render(<HomeSelectedSection />);
+
+    expect(await screen.findByTestId('home-selected-activities')).toBeTruthy();
+    expect(screen.queryByTestId('home-selected-hotels')).toBeNull();
+  });
+});

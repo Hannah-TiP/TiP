@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Footer from '@/components/Footer';
 import CroppedImage from '@/components/hotel/CroppedImage';
+import MagazinePromotions from '@/components/magazine/MagazinePromotions';
 import { apiClient } from '@/lib/api-client';
 import { useLanguage, type TranslationKeys } from '@/contexts/LanguageContext';
 import { useInfiniteList } from '@/lib/use-infinite-list';
@@ -21,6 +22,12 @@ import {
 const TYPE_SEGMENTS = Object.keys(TYPE_SEGMENT_TO_ENUM);
 
 const ARTICLES_PER_PAGE = 12;
+
+/**
+ * SMA-975: the "Promotions" tab sits after the type tabs and shares the
+ * `?type=` query param, but lists the Selected hotels instead of articles.
+ */
+const PROMOTIONS_SEGMENT = 'promotions';
 
 function typeTabLabelKey(segment: string): TranslationKeys {
   return `magazine.type_tab.${segment}` as TranslationKeys;
@@ -49,7 +56,9 @@ export default function MagazineIndexIsland({ initialArticles }: MagazineIndexIs
   // ── Filter state, seeded from URL query params (shareable / back-safe) ──
   const initialSegment = searchParams.get('type') ?? '';
   const [typeSegment, setTypeSegment] = useState(
-    initialSegment in TYPE_SEGMENT_TO_ENUM ? initialSegment : '',
+    initialSegment in TYPE_SEGMENT_TO_ENUM || initialSegment === PROMOTIONS_SEGMENT
+      ? initialSegment
+      : '',
   );
   const [countryId, setCountryId] = useState<number | null>(
     searchParams.get('country_id') ? Number(searchParams.get('country_id')) : null,
@@ -64,9 +73,9 @@ export default function MagazineIndexIsland({ initialArticles }: MagazineIndexIs
 
   const [facets, setFacets] = useState<MagazineFacetOptions | null>(null);
 
-  const typeEnum: MagazineArticleType | null = typeSegment
-    ? TYPE_SEGMENT_TO_ENUM[typeSegment]
-    : null;
+  const isPromotions = typeSegment === PROMOTIONS_SEGMENT;
+  const typeEnum: MagazineArticleType | null =
+    typeSegment && !isPromotions ? TYPE_SEGMENT_TO_ENUM[typeSegment] : null;
 
   // Sync active filters into the URL query string (replace, not push, so the
   // back button leaves the page rather than stepping through every filter).
@@ -97,20 +106,23 @@ export default function MagazineIndexIsland({ initialArticles }: MagazineIndexIs
 
   const fetchPage = useCallback(
     (page: number) =>
-      apiClient.getMagazineArticles({
-        type: typeEnum,
-        country_id: countryId,
-        city_id: cityId,
-        brand_id: brandId,
-        tag,
-        language: lang,
-        page,
-        per_page: ARTICLES_PER_PAGE,
-      }),
-    [typeEnum, countryId, cityId, brandId, tag, lang],
+      // The Promotions tab lists hotels (MagazinePromotions) — skip the article fetch.
+      isPromotions
+        ? Promise.resolve({ items: [], hasMore: false, total: 0, page: 1 })
+        : apiClient.getMagazineArticles({
+            type: typeEnum,
+            country_id: countryId,
+            city_id: cityId,
+            brand_id: brandId,
+            tag,
+            language: lang,
+            page,
+            per_page: ARTICLES_PER_PAGE,
+          }),
+    [isPromotions, typeEnum, countryId, cityId, brandId, tag, lang],
   );
 
-  const deps = [typeEnum, countryId, cityId, brandId, tag, lang];
+  const deps = [isPromotions, typeEnum, countryId, cityId, brandId, tag, lang];
 
   const {
     items: fetchedArticles,
@@ -197,110 +209,131 @@ export default function MagazineIndexIsland({ initialArticles }: MagazineIndexIs
               {t(typeTabLabelKey(segment))}
             </button>
           ))}
-        </div>
-
-        {/* Facet selects */}
-        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <label className="block">
-            <span className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-gray-400">
-              {t('magazine.filter_country')}
-            </span>
-            <select
-              value={countryId ?? ''}
-              onChange={(e) => setCountryId(e.target.value ? Number(e.target.value) : null)}
-              className="w-full rounded-lg border border-gray-border bg-white px-3 py-2.5 text-[14px] text-green-dark outline-none focus:border-gold"
-            >
-              <option value="">{t('magazine.filter_all_countries')}</option>
-              {countryOptions.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {getLocalizedText(option.name, lang)}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block">
-            <span className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-gray-400">
-              {t('magazine.filter_city')}
-            </span>
-            <select
-              value={cityId ?? ''}
-              onChange={(e) => setCityId(e.target.value ? Number(e.target.value) : null)}
-              className="w-full rounded-lg border border-gray-border bg-white px-3 py-2.5 text-[14px] text-green-dark outline-none focus:border-gold"
-            >
-              <option value="">{t('magazine.filter_all_cities')}</option>
-              {cityOptions.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {getLocalizedText(option.name, lang)}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block">
-            <span className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-gray-400">
-              {t('magazine.filter_brand')}
-            </span>
-            <select
-              value={brandId ?? ''}
-              onChange={(e) => setBrandId(e.target.value ? Number(e.target.value) : null)}
-              className="w-full rounded-lg border border-gray-border bg-white px-3 py-2.5 text-[14px] text-green-dark outline-none focus:border-gold"
-            >
-              <option value="">{t('magazine.filter_all_brands')}</option>
-              {brandOptions.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {getLocalizedText(option.name, lang)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        {/* Tag chips (multi-select is single-active per the list contract) */}
-        {tagOptions.length > 0 && (
-          <div className="mt-5">
-            <span className="mb-2 block text-[10px] font-medium uppercase tracking-wider text-gray-400">
-              {t('magazine.filter_tags_label')}
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {tagOptions.map((option) => {
-                const label = getLocalizedText(option, lang);
-                const value = option.en || option.kr || '';
-                const active = tag === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    data-testid="magazine-tag-chip"
-                    onClick={() => setTag(active ? null : value)}
-                    className={`rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors ${
-                      active
-                        ? 'border-gold bg-gold/10 text-gold'
-                        : 'border-gray-border text-green-dark hover:border-gray-400'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {hasActiveFilters && (
           <button
             type="button"
-            onClick={clearFilters}
-            className="mt-5 text-[13px] font-medium text-gold underline hover:no-underline"
+            role="tab"
+            aria-selected={isPromotions}
+            data-testid="magazine-type-tab-promotions"
+            onClick={() => setTypeSegment(PROMOTIONS_SEGMENT)}
+            className={`rounded-full px-4 py-2 text-[13px] font-medium transition-colors ${
+              isPromotions
+                ? 'bg-green-dark text-white'
+                : 'bg-gray-100 text-green-dark hover:bg-gray-200'
+            }`}
           >
-            {t('magazine.clear_filters')}
+            {t('magazine.type_tab_promotions')}
           </button>
+        </div>
+
+        {/* Article facets don't apply to the Promotions (hotels) tab. */}
+        {!isPromotions && (
+          <>
+            {/* Facet selects */}
+            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <label className="block">
+                <span className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-gray-400">
+                  {t('magazine.filter_country')}
+                </span>
+                <select
+                  value={countryId ?? ''}
+                  onChange={(e) => setCountryId(e.target.value ? Number(e.target.value) : null)}
+                  className="w-full rounded-lg border border-gray-border bg-white px-3 py-2.5 text-[14px] text-green-dark outline-none focus:border-gold"
+                >
+                  <option value="">{t('magazine.filter_all_countries')}</option>
+                  {countryOptions.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {getLocalizedText(option.name, lang)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block">
+                <span className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-gray-400">
+                  {t('magazine.filter_city')}
+                </span>
+                <select
+                  value={cityId ?? ''}
+                  onChange={(e) => setCityId(e.target.value ? Number(e.target.value) : null)}
+                  className="w-full rounded-lg border border-gray-border bg-white px-3 py-2.5 text-[14px] text-green-dark outline-none focus:border-gold"
+                >
+                  <option value="">{t('magazine.filter_all_cities')}</option>
+                  {cityOptions.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {getLocalizedText(option.name, lang)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block">
+                <span className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-gray-400">
+                  {t('magazine.filter_brand')}
+                </span>
+                <select
+                  value={brandId ?? ''}
+                  onChange={(e) => setBrandId(e.target.value ? Number(e.target.value) : null)}
+                  className="w-full rounded-lg border border-gray-border bg-white px-3 py-2.5 text-[14px] text-green-dark outline-none focus:border-gold"
+                >
+                  <option value="">{t('magazine.filter_all_brands')}</option>
+                  {brandOptions.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {getLocalizedText(option.name, lang)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            {/* Tag chips (multi-select is single-active per the list contract) */}
+            {tagOptions.length > 0 && (
+              <div className="mt-5">
+                <span className="mb-2 block text-[10px] font-medium uppercase tracking-wider text-gray-400">
+                  {t('magazine.filter_tags_label')}
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {tagOptions.map((option) => {
+                    const label = getLocalizedText(option, lang);
+                    const value = option.en || option.kr || '';
+                    const active = tag === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        data-testid="magazine-tag-chip"
+                        onClick={() => setTag(active ? null : value)}
+                        className={`rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors ${
+                          active
+                            ? 'border-gold bg-gold/10 text-gold'
+                            : 'border-gray-border text-green-dark hover:border-gray-400'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="mt-5 text-[13px] font-medium text-gold underline hover:no-underline"
+              >
+                {t('magazine.clear_filters')}
+              </button>
+            )}
+          </>
         )}
       </section>
 
-      {/* Article grid */}
+      {/* Article grid (or the Promotions hotel grid) */}
       <section className="bg-gray-light px-6 py-14 sm:px-10 lg:px-20">
-        {isLoading && displayed.length === 0 ? (
+        {isPromotions ? (
+          <MagazinePromotions />
+        ) : isLoading && displayed.length === 0 ? (
           <div className="flex items-center justify-center py-20">
             <div className="h-12 w-12 animate-spin rounded-full border-4 border-green-dark border-t-transparent" />
           </div>

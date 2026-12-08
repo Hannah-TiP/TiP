@@ -12,6 +12,7 @@ export async function GET(request: NextRequest) {
     const regionId = searchParams.get('region_id');
     const starRating = searchParams.get('star_rating');
     const q = searchParams.get('q');
+    const selected = searchParams.get('selected');
     const includeDraft = searchParams.get('include_draft');
     const page = searchParams.get('page');
     const perPage = searchParams.get('per_page');
@@ -21,6 +22,7 @@ export async function GET(request: NextRequest) {
     if (regionId) backendSearchParams.set('region_id', regionId);
     if (starRating) backendSearchParams.set('star_rating', starRating);
     if (q) backendSearchParams.set('q', q);
+    if (selected === 'true' || selected === 'false') backendSearchParams.set('selected', selected);
     if (includeDraft === 'true') backendSearchParams.set('include_draft', 'true');
     if (page) backendSearchParams.set('page', page);
     if (perPage) backendSearchParams.set('per_page', perPage);

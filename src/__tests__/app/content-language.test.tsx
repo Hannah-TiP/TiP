@@ -131,6 +131,7 @@ const krHotel: Hotel = {
   policies: [],
   highlights: [],
   external_links: [],
+  is_selected: false,
   schema_version: 1,
 };
 
@@ -143,6 +144,7 @@ const krActivity: Activity = {
   status: 'published',
   name: { en: null, kr: '파리 프라이빗 보트 투어' },
   images: [{ original: 'https://example.com/boat.jpg' }],
+  is_selected: false,
   schema_version: 1,
 };
 

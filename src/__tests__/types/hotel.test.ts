@@ -32,6 +32,7 @@ describe('localized address rendering', () => {
     slug: 'aman-tokyo',
     status: 'published',
     city_id: 1,
+    is_selected: false,
     schema_version: 1,
   };
 
@@ -84,6 +85,7 @@ describe('getHotelImages', () => {
     slug: 'aman-tokyo',
     status: 'published',
     city_id: 1,
+    is_selected: false,
     schema_version: 1,
   };
 
@@ -113,6 +115,7 @@ describe('getHotelHeroImages', () => {
     slug: 'aman-tokyo',
     status: 'published',
     city_id: 1,
+    is_selected: false,
     schema_version: 1,
   };
 
@@ -139,6 +142,7 @@ describe('hotel helpers', () => {
     slug: 'aman-tokyo',
     status: 'published',
     city_id: 1,
+    is_selected: false,
     schema_version: 1,
     geo: { lat: 35.68, lng: 139.76 },
     external_links: [

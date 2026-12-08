@@ -9,6 +9,8 @@ export interface Activity {
   category?: string | null;
   kind?: ActivityKind | null;
   status: 'draft' | 'published' | 'archived';
+  /** SMA-975: admin "Selected" switch — shown as "Promotion +", listed first. */
+  is_selected: boolean;
   name?: MultiLanguageString | null;
   description?: MultiLanguageString | null;
   images?: Image[] | null;

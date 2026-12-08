@@ -8,6 +8,7 @@ function baseHotel(overrides: Partial<Hotel> = {}): Hotel {
     id: 100,
     slug: 'aman-tokyo',
     status: 'published',
+    is_selected: false,
     schema_version: 1,
     name: { en: 'Aman Tokyo', kr: '아만 도쿄' },
     overview: { en: 'A serene urban sanctuary.', kr: '도심 속 안식처.' },

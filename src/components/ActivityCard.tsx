@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import CardTag from '@/components/CardTag';
 import DraftBadge from '@/components/DraftBadge';
 import EntityRatingBadge from '@/components/reviews/EntityRatingBadge';
 import { getImageUrl, getLocalizedText } from '@/types/common';
@@ -37,12 +38,11 @@ export default function ActivityCard({ activity, cityName }: ActivityCardProps) 
           sizes="(max-width: 768px) 100vw, 25vw"
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
-        <div
-          data-testid="activity-pill-standard"
-          className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-[10px] font-semibold tracking-wider text-green-dark backdrop-blur-sm"
-        >
-          {getActivityTag(activity)}
-        </div>
+        <CardTag
+          selected={activity.is_selected}
+          label={getActivityTag(activity)}
+          testId="activity-pill-standard"
+        />
         <DraftBadge status={activity.status} />
       </div>
       <div className="p-5">
