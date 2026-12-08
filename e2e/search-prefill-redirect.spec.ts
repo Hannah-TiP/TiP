@@ -44,7 +44,8 @@ test.describe('SearchBar → unauthed redirect preserves prefill params', () => 
     // Label renders as "DESTINATION" via CSS `uppercase`, but the DOM text
     // node is "Destination" (i18n value); match the actual text content.
     await page.getByText('Destination', { exact: true }).click();
-    await page.getByText('Paris').click();
+    // Exact: the home page's hotel cards can also mention Paris.
+    await page.getByText('Paris', { exact: true }).click();
     await page.getByRole('button', { name: /plan my trip/i }).click();
 
     await page.waitForURL(/\/sign-in/, { timeout: 15_000 });
