@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { gotoPage } from './support/navigation';
+import { chatMessage, mockConciergeMessages } from './support/concierge-stream';
 
 /**
  * E2E: Home SearchBar → /concierge prefilled and seeded (authenticated).
@@ -118,50 +119,19 @@ test.describe('SearchBar → Concierge prefill (authed)', () => {
     });
 
     let lastSeed = '';
-    await context.route(`**/api/ai-chat/trips/${TRIP_ID}/messages*`, async (route) => {
-      if (route.request().method() === 'GET') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            data: lastSeed
-              ? [
-                  {
-                    id: 1,
-                    user_id: 1,
-                    trip_id: TRIP_ID,
-                    role: 'user',
-                    message_type: 'text',
-                    content: lastSeed,
-                    schema_version: 1,
-                  },
-                ]
-              : [],
-          }),
-        });
-        return;
-      }
-
-      const body = JSON.parse(route.request().postData() || '{}');
-      lastSeed = String(body.content ?? '');
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          data: {
-            user_message: {
-              id: 1,
-              user_id: 1,
-              trip_id: TRIP_ID,
-              role: 'user',
-              message_type: 'text',
-              content: lastSeed,
-              schema_version: 1,
-            },
-            assistant_message: null,
-          },
-        }),
-      });
+    const seedMessage = () => chatMessage(TRIP_ID, { id: 1, role: 'user', content: lastSeed });
+    await mockConciergeMessages(context, TRIP_ID, {
+      history: () => (lastSeed ? [seedMessage()] : []),
+      reply: (body) => {
+        lastSeed = String(body.content ?? '');
+        return {
+          user_message: seedMessage(),
+          assistant_message: null,
+          trip: null,
+          trip_version: null,
+          field_updated: [],
+        };
+      },
     });
   });
 
@@ -172,7 +142,8 @@ test.describe('SearchBar → Concierge prefill (authed)', () => {
     // Label renders as "DESTINATION" via CSS `uppercase`, but the DOM text
     // node is "Destination" (i18n value); match the actual text content.
     await page.getByText('Destination', { exact: true }).click();
-    await page.getByText('Paris').click();
+    // Exact: the home page's hotel cards can also mention Paris.
+    await page.getByText('Paris', { exact: true }).click();
     await page.getByRole('button', { name: /plan my trip/i }).click();
 
     await page.waitForURL(/\/concierge/, { timeout: 15_000 });

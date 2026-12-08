@@ -1,5 +1,7 @@
 import { test, type Page, type BrowserContext } from '@playwright/test';
 import { gotoPage } from './support/navigation';
+import { chatMessage, mockConciergeMessages } from './support/concierge-stream';
+import type { AIChatWidget, SendAIChatMessageData } from '@/types/ai-chat';
 import path from 'node:path';
 
 const SESSION_UUID = 'sess-uuid-screens';
@@ -42,7 +44,7 @@ function outPath(name: string): string {
 
 type MockChatResponse = {
   response: string;
-  widgets?: unknown[];
+  widgets?: AIChatWidget[];
   field_updated?: string[];
   assistant_message_id?: number;
   user_message_id?: number;
@@ -79,41 +81,34 @@ async function mockTripAndSession(
   );
 }
 
+/** One send result: an assistant text reply (plus widgets) to a blank user row. */
+function chatReply(
+  ids: { user: number; assistant: number },
+  r: Omit<MockChatResponse, 'assistant_message_id' | 'user_message_id'>,
+): SendAIChatMessageData {
+  return {
+    user_message: chatMessage(TRIP_ID, { id: ids.user, content: '', role: 'user' }),
+    assistant_message: chatMessage(TRIP_ID, {
+      id: ids.assistant,
+      content: r.response,
+      role: 'assistant',
+      widgets: r.widgets ?? [],
+    }),
+    trip: null,
+    trip_version: null,
+    field_updated: r.field_updated ?? [],
+  };
+}
+
 async function mockChatSequence(context: BrowserContext, responses: MockChatResponse[]) {
-  let call = 0;
-  await context.route(`**/api/ai-chat/trips/${TRIP_ID}/messages*`, async (route) => {
-    if (route.request().method() === 'GET') {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: [] }),
-      });
-      return;
-    }
-    const r = responses[Math.min(call, responses.length - 1)];
-    call += 1;
-    const umId = r.user_message_id ?? 100 + call;
-    const amId = r.assistant_message_id ?? 200 + call;
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        success: true,
-        data: {
-          user_message: { id: umId, content: '', role: 'user', message_type: 'text' },
-          assistant_message: {
-            id: amId,
-            content: r.response,
-            role: 'assistant',
-            message_type: 'text',
-            widgets: r.widgets ?? [],
-          },
-          trip: { id: TRIP_ID },
-          trip_version: null,
-          field_updated: r.field_updated ?? [],
-        },
-      }),
-    });
+  await mockConciergeMessages(context, TRIP_ID, {
+    reply: (_body, call) => {
+      const r = responses[Math.min(call - 1, responses.length - 1)];
+      return chatReply(
+        { user: r.user_message_id ?? 100 + call, assistant: r.assistant_message_id ?? 200 + call },
+        r,
+      );
+    },
   });
 }
 
@@ -140,40 +135,14 @@ test.describe('Concierge visual captures', () => {
     const tripRef = { current: tripVersion({ title: '' }) };
     await mockTripAndSession(context, tripRef);
     // Delay the assistant response so the optimistic user bubble is alone on screen
-    let firstCall = true;
-    await context.route(`**/api/ai-chat/trips/${TRIP_ID}/messages*`, async (route) => {
-      if (route.request().method() === 'GET') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: [] }),
-        });
-        return;
-      }
-      if (firstCall) {
-        firstCall = false;
-        await new Promise((r) => setTimeout(r, 2500));
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: {
-            user_message: { id: 100, content: '', role: 'user', message_type: 'text' },
-            assistant_message: {
-              id: 101,
-              content: 'Sure! When would you like to travel?',
-              role: 'assistant',
-              message_type: 'text',
-              widgets: [],
-            },
-            trip: { id: TRIP_ID },
-            trip_version: null,
-            field_updated: [],
-          },
-        }),
-      });
+    await mockConciergeMessages(context, TRIP_ID, {
+      reply: async (_body, call) => {
+        if (call === 1) await new Promise((r) => setTimeout(r, 2500));
+        return chatReply(
+          { user: 100, assistant: 101 },
+          { response: 'Sure! When would you like to travel?' },
+        );
+      },
     });
 
     await openConcierge(page);
@@ -220,72 +189,35 @@ test.describe('Concierge visual captures', () => {
   test('04 widget click (optimistic Leisure bubble)', async ({ page, context }) => {
     const tripRef = { current: tripVersion({ title: 'Paris Trip' }) };
     await mockTripAndSession(context, tripRef);
-    let call = 0;
-    await context.route(`**/api/ai-chat/trips/${TRIP_ID}/messages*`, async (route) => {
-      if (route.request().method() === 'GET') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: [] }),
-        });
-        return;
-      }
-      call += 1;
-      if (call === 1) {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            success: true,
-            data: {
-              user_message: { id: 100, content: '', role: 'user', message_type: 'text' },
-              assistant_message: {
-                id: 101,
-                content: 'Sure! What kind of trip is this?',
-                role: 'assistant',
-                message_type: 'text',
-                widgets: [
-                  {
-                    widget_type: 'option_selector',
-                    widget_id: 'opt-1',
-                    label: 'Pick a purpose',
-                    options: [
-                      { value: 'leisure', label: 'Leisure' },
-                      { value: 'business', label: 'Business' },
-                    ],
-                  },
-                ],
-              },
-              trip: { id: TRIP_ID },
-              trip_version: null,
+    await mockConciergeMessages(context, TRIP_ID, {
+      reply: async (_body, call) => {
+        if (call === 1) {
+          return chatReply(
+            { user: 100, assistant: 101 },
+            {
+              response: 'Sure! What kind of trip is this?',
+              widgets: [
+                {
+                  widget_type: 'option_selector',
+                  widget_id: 'opt-1',
+                  label: 'Pick a purpose',
+                  options: [
+                    { value: 'leisure', label: 'Leisure' },
+                    { value: 'business', label: 'Business' },
+                  ],
+                },
+              ],
               field_updated: ['destination'],
             },
-          }),
-        });
-        return;
-      }
-      // Delay 2nd response so the optimistic "Leisure" user bubble is visible alone
-      await new Promise((r) => setTimeout(r, 2500));
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: {
-            user_message: { id: 102, content: '', role: 'user', message_type: 'text' },
-            assistant_message: {
-              id: 103,
-              content: 'Got it. Leisure trip noted.',
-              role: 'assistant',
-              message_type: 'text',
-              widgets: [],
-            },
-            trip: { id: TRIP_ID },
-            trip_version: null,
-            field_updated: ['purpose'],
-          },
-        }),
-      });
+          );
+        }
+        // Delay 2nd response so the optimistic "Leisure" user bubble is visible alone
+        await new Promise((r) => setTimeout(r, 2500));
+        return chatReply(
+          { user: 102, assistant: 103 },
+          { response: 'Got it. Leisure trip noted.', field_updated: ['purpose'] },
+        );
+      },
     });
 
     await openConcierge(page);
@@ -303,30 +235,13 @@ test.describe('Concierge visual captures', () => {
   test('05 widget disabled after follow-up', async ({ page, context }) => {
     const tripRef = { current: tripVersion({ title: 'Paris Trip' }) };
     await mockTripAndSession(context, tripRef);
-    let call = 0;
-    await context.route(`**/api/ai-chat/trips/${TRIP_ID}/messages*`, async (route) => {
-      if (route.request().method() === 'GET') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: [] }),
-        });
-        return;
-      }
-      call += 1;
-      if (call === 1) {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            success: true,
-            data: {
-              user_message: { id: 100, content: '', role: 'user', message_type: 'text' },
-              assistant_message: {
-                id: 101,
-                content: 'Sure! What kind of trip is this?',
-                role: 'assistant',
-                message_type: 'text',
+    await mockConciergeMessages(context, TRIP_ID, {
+      reply: (_body, call) =>
+        call === 1
+          ? chatReply(
+              { user: 100, assistant: 101 },
+              {
+                response: 'Sure! What kind of trip is this?',
                 widgets: [
                   {
                     widget_type: 'option_selector',
@@ -339,34 +254,11 @@ test.describe('Concierge visual captures', () => {
                   },
                 ],
               },
-              trip: { id: TRIP_ID },
-              trip_version: null,
-              field_updated: [],
-            },
-          }),
-        });
-        return;
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: {
-            user_message: { id: 102, content: '', role: 'user', message_type: 'text' },
-            assistant_message: {
-              id: 103,
-              content: 'Got it. Leisure trip noted. Anything else to adjust?',
-              role: 'assistant',
-              message_type: 'text',
-              widgets: [],
-            },
-            trip: { id: TRIP_ID },
-            trip_version: null,
-            field_updated: [],
-          },
-        }),
-      });
+            )
+          : chatReply(
+              { user: 102, assistant: 103 },
+              { response: 'Got it. Leisure trip noted. Anything else to adjust?' },
+            ),
     });
 
     await openConcierge(page);
@@ -411,37 +303,15 @@ test.describe('Concierge visual captures', () => {
         body: JSON.stringify({ data: tripRef.current }),
       }),
     );
-    await context.route(`**/api/ai-chat/trips/${TRIP_ID}/messages*`, async (route) => {
-      if (route.request().method() === 'GET') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: [] }),
-        });
-        return;
-      }
-      // Update trip on this call so TripDetailPanel refetches with new purpose
-      tripRef.current = tripVersion({ title: 'Paris Trip', summary: 'Leisure' });
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: {
-            user_message: { id: 100, content: '', role: 'user', message_type: 'text' },
-            assistant_message: {
-              id: 101,
-              content: 'Got it. Leisure trip noted.',
-              role: 'assistant',
-              message_type: 'text',
-              widgets: [],
-            },
-            trip: { id: TRIP_ID },
-            trip_version: null,
-            field_updated: ['plan'],
-          },
-        }),
-      });
+    await mockConciergeMessages(context, TRIP_ID, {
+      reply: () => {
+        // Update trip on this call so TripDetailPanel refetches with new purpose
+        tripRef.current = tripVersion({ title: 'Paris Trip', summary: 'Leisure' });
+        return chatReply(
+          { user: 100, assistant: 101 },
+          { response: 'Got it. Leisure trip noted.', field_updated: ['plan'] },
+        );
+      },
     });
 
     await openConcierge(page);
@@ -516,60 +386,14 @@ test.describe('Concierge visual captures', () => {
   test('08 multi-bubble timestamps', async ({ page, context }) => {
     const tripRef = { current: tripVersion({ title: 'Paris Trip' }) };
     await mockTripAndSession(context, tripRef);
-    let call = 0;
-    await context.route(`**/api/ai-chat/trips/${TRIP_ID}/messages*`, async (route) => {
-      if (route.request().method() === 'GET') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: [] }),
-        });
-        return;
-      }
-      call += 1;
-      if (call === 1) {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            success: true,
-            data: {
-              user_message: { id: 100, content: '', role: 'user', message_type: 'text' },
-              assistant_message: {
-                id: 101,
-                content: 'Lovely choice. Paris is wonderful in spring.',
-                role: 'assistant',
-                message_type: 'text',
-                widgets: [],
-              },
-              trip: { id: TRIP_ID },
-              trip_version: null,
-              field_updated: [],
-            },
-          }),
-        });
-        return;
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: {
-            user_message: { id: 102, content: '', role: 'user', message_type: 'text' },
-            assistant_message: {
-              id: 103,
-              content: 'Got it — two adults it is.',
-              role: 'assistant',
-              message_type: 'text',
-              widgets: [],
-            },
-            trip: { id: TRIP_ID },
-            trip_version: null,
-            field_updated: [],
-          },
-        }),
-      });
+    await mockConciergeMessages(context, TRIP_ID, {
+      reply: (_body, call) =>
+        call === 1
+          ? chatReply(
+              { user: 100, assistant: 101 },
+              { response: 'Lovely choice. Paris is wonderful in spring.' },
+            )
+          : chatReply({ user: 102, assistant: 103 }, { response: 'Got it — two adults it is.' }),
     });
 
     await openConcierge(page);
