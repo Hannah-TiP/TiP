@@ -54,8 +54,9 @@ describe('HomeSelectedSection (SMA-975)', () => {
 
     await waitFor(() => expect(apiClient.getActivities).toHaveBeenCalled());
     expect(apiClient.getHotels).toHaveBeenCalledWith(expect.objectContaining({ selected: true }));
+    // Local experiences only, like More Dreams; packages are Signature Journeys.
     expect(apiClient.getActivities).toHaveBeenCalledWith(
-      expect.objectContaining({ selected: true }),
+      expect.objectContaining({ selected: true, kind: 'local_experience' }),
     );
   });
 
