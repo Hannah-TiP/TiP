@@ -39,6 +39,7 @@ const FAKE_HOTEL: Hotel = {
   id: 100,
   slug: 'ritz-paris',
   status: 'published',
+  is_selected: false,
   schema_version: 1,
   name: { en: 'Ritz Paris', kr: null },
 };

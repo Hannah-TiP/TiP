@@ -9,6 +9,7 @@ export async function GET(request: NextRequest) {
     const cityId = searchParams.get('city_id');
     const category = searchParams.get('category');
     const kind = searchParams.get('kind');
+    const selected = searchParams.get('selected');
     const language = searchParams.get('language') || 'en';
     const includeDraft = searchParams.get('include_draft');
     const page = searchParams.get('page');
@@ -19,6 +20,7 @@ export async function GET(request: NextRequest) {
     if (kind === 'local_experience' || kind === 'package') {
       backendSearchParams.set('kind', kind);
     }
+    if (selected === 'true' || selected === 'false') backendSearchParams.set('selected', selected);
     if (includeDraft === 'true') backendSearchParams.set('include_draft', 'true');
     if (page) backendSearchParams.set('page', page);
     if (perPage) backendSearchParams.set('per_page', perPage);

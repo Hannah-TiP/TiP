@@ -50,6 +50,7 @@ const FAKE_ACTIVITY: Activity = {
   id: 10,
   slug: 'louvre-tour',
   status: 'published',
+  is_selected: false,
   schema_version: 1,
   name: { en: 'Louvre Tour', kr: null },
 };

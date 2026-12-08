@@ -6,6 +6,7 @@ import SearchBar from '@/components/SearchBar';
 import PartnersMarquee from '@/components/PartnersMarquee';
 import Footer from '@/components/Footer';
 import WelcomeOfferPopup from '@/components/WelcomeOfferPopup';
+import HomeSelectedSection from '@/components/home/HomeSelectedSection';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { LUCIDE_ICONS } from '@/lib/lucide-icons';
 import { NEW_CONCIERGE_CHAT_HREF } from '@/lib/concierge-links';
@@ -273,6 +274,9 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Selected Section — admin-selected hotels & activities (SMA-975); hidden when empty */}
+      <HomeSelectedSection />
 
       {/* Elevate Section */}
       <section className="bg-[#F5F4F2] px-6 py-16 sm:px-10 lg:px-[100px] lg:py-20">

@@ -105,6 +105,7 @@ function hotel(id: number): Hotel {
     name: { en: `Hotel ${id}`, kr: '' },
     address: { en: 'Somewhere', kr: '' },
     images: [{ original: `https://example.com/${id}.jpg` }],
+    is_selected: false,
     schema_version: 1,
   };
 }

@@ -86,4 +86,30 @@ describe('GET /api/hotels (server-side filtering)', () => {
     expect(calledUrl).not.toContain('q=');
     expect(calledUrl).not.toContain('city_id');
   });
+
+  it('forwards selected=true to backend (SMA-975)', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ data: [] }),
+    });
+
+    const request = new NextRequest('http://localhost:3000/api/hotels?selected=true');
+    await GET(request);
+
+    const calledUrl = mockFetch.mock.calls[0][0] as string;
+    expect(calledUrl).toContain('selected=true');
+  });
+
+  it('drops a non-boolean selected value (SMA-975)', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ data: [] }),
+    });
+
+    const request = new NextRequest('http://localhost:3000/api/hotels?selected=yes');
+    await GET(request);
+
+    const calledUrl = mockFetch.mock.calls[0][0] as string;
+    expect(calledUrl).not.toContain('selected=');
+  });
 });

@@ -105,6 +105,7 @@ const localExperience: Activity = {
   status: 'published',
   name: { en: 'Paris Private Boat Tour', kr: '파리 프라이빗 보트 투어' },
   images: [{ original: 'https://example.com/boat.jpg' }],
+  is_selected: false,
   schema_version: 1,
 };
 
@@ -117,6 +118,7 @@ const signatureJourney: Activity = {
   status: 'published',
   name: { en: 'The Ritz-Carlton Yacht', kr: '리츠칼튼 요트' },
   images: [{ original: 'https://example.com/yacht.jpg' }],
+  is_selected: false,
   schema_version: 1,
 };
 

@@ -87,6 +87,7 @@ const baseHotel: Hotel = {
   policies: [],
   highlights: [],
   external_links: [],
+  is_selected: false,
   schema_version: 1,
 };
 
