@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
+import type { SendAIChatMessageRequest } from '@/types/ai-chat';
 import { gotoPage } from './support/navigation';
+import { chatMessage, mockConciergeMessages } from './support/concierge-stream';
 
 /**
  * Customer chat attachments (SMA-647) — fully route-stubbed: concierge
@@ -80,30 +82,26 @@ async function stubConcierge(page: Page) {
   );
 }
 
-/** Messages: empty history on GET; POST captured and echoed as the user row. */
-async function stubMessages(page: Page, sent: Record<string, unknown>[]) {
-  await page.route(`**/api/ai-chat/trips/${TRIP_ID}/messages*`, (route) => {
-    if (route.request().method() !== 'POST') return route.fulfill(json([]));
-    const body = route.request().postDataJSON() as Record<string, unknown>;
-    sent.push(body);
-    return route.fulfill(
-      json({
-        user_message: {
+/** Messages: empty history on GET; a send (streamed) is captured and echoed as the user row. */
+async function stubMessages(page: Page, sent: SendAIChatMessageRequest[]) {
+  await mockConciergeMessages(page, TRIP_ID, {
+    reply: (body) => {
+      sent.push(body);
+      return {
+        user_message: chatMessage(TRIP_ID, {
           id: 5001,
-          user_id: 1,
-          trip_id: TRIP_ID,
           role: 'user',
-          message_type: body.message_type,
+          message_type: body.message_type ?? 'text',
           content: body.content,
           attachment: body.attachment,
           sent_at: new Date().toISOString(),
-        },
+        }),
         assistant_message: null,
         trip: null,
         trip_version: null,
         field_updated: [],
-      }),
-    );
+      };
+    },
   });
 }
 
@@ -113,7 +111,7 @@ test.describe('Concierge chat attachments (SMA-647)', () => {
     await page.route(`**/api/ai-chat/trips/${TRIP_ID}/attachments/finalize*`, (route) =>
       route.fulfill(json(FINALIZED)),
     );
-    const sent: Record<string, unknown>[] = [];
+    const sent: SendAIChatMessageRequest[] = [];
     await stubMessages(page, sent);
 
     await gotoPage(page, '/concierge');
@@ -146,7 +144,7 @@ test.describe('Concierge chat attachments (SMA-647)', () => {
     await page.route(`**/api/ai-chat/trips/${TRIP_ID}/attachments/finalize*`, (route) =>
       route.fulfill(json({ code: 4220, message: 'This file could not be processed.' }, 422)),
     );
-    const sent: Record<string, unknown>[] = [];
+    const sent: SendAIChatMessageRequest[] = [];
     await stubMessages(page, sent);
 
     await gotoPage(page, '/concierge');

@@ -1,5 +1,6 @@
 import { test, type Page, type BrowserContext, type APIRequestContext } from '@playwright/test';
 import { gotoPage } from './support/navigation';
+import { chatMessage, mockConciergeMessages } from './support/concierge-stream';
 import path from 'node:path';
 
 // SMA-55: Hotel benefits panel inside the concierge hotel-preview modal, and
@@ -100,47 +101,31 @@ async function mockSessionAndCarousel(
       body: JSON.stringify({ data: tripVersion }),
     }),
   );
-  await context.route(`**/api/ai-chat/trips/${TRIP_ID}/messages*`, async (route) => {
-    if (route.request().method() === 'GET') {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: [] }),
-      });
-      return;
-    }
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        success: true,
-        data: {
-          user_message: { id: 101, content: '', role: 'user', message_type: 'text' },
-          assistant_message: {
-            id: 201,
-            content: 'Here are a couple of hotels for your Tokyo stay:',
-            role: 'assistant',
-            message_type: 'text',
-            widgets: [
-              {
-                widget_type: 'hotel_carousel',
-                widget_id: 'hotels-sma55',
-                hotels: hotels.map(({ id, name }) => ({
-                  id,
-                  name,
-                  image_url: null,
-                  overview: null,
-                  benefits: [],
-                })),
-              },
-            ],
+  await mockConciergeMessages(context, TRIP_ID, {
+    reply: () => ({
+      user_message: chatMessage(TRIP_ID, { id: 101, content: '', role: 'user' }),
+      assistant_message: chatMessage(TRIP_ID, {
+        id: 201,
+        content: 'Here are a couple of hotels for your Tokyo stay:',
+        role: 'assistant',
+        widgets: [
+          {
+            widget_type: 'hotel_carousel',
+            widget_id: 'hotels-sma55',
+            hotels: hotels.map(({ id, name }) => ({
+              id,
+              name,
+              image_url: null,
+              overview: null,
+              benefits: [],
+            })),
           },
-          trip: { id: TRIP_ID },
-          trip_version: null,
-          field_updated: [],
-        },
+        ],
       }),
-    });
+      trip: null,
+      trip_version: null,
+      field_updated: [],
+    }),
   });
 }
 

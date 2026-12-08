@@ -1,5 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { gotoPage } from './support/navigation';
+import {
+  chatMessage,
+  holdConciergeStream,
+  mockConciergeMessages,
+  splitIntoChunks,
+} from './support/concierge-stream';
 
 const SESSION_UUID = 'sess-uuid-e2e';
 const TRIP_ID = 9999;
@@ -68,91 +74,61 @@ test.describe('Concierge chat message flow', () => {
       });
     });
 
-    let messageCallCount = 0;
-    await context.route(`**/api/ai-chat/trips/${TRIP_ID}/messages*`, async (route) => {
-      if (route.request().method() === 'GET') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: [] }),
-        });
-        return;
-      }
-
-      messageCallCount += 1;
-      const requestBody = JSON.parse(route.request().postData() || '{}');
-
-      if (messageCallCount === 1) {
-        // First call: text "Plan a trip to Paris" → assistant returns option_selector widget
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            success: true,
-            data: {
-              user_message: {
-                id: 100,
-                content: 'Plan a trip to Paris',
-                role: 'user',
-                message_type: 'text',
-              },
-              assistant_message: {
-                id: 101,
-                content: 'Sure! When would you like to travel?',
-                role: 'assistant',
-                message_type: 'text',
-                widgets: [
-                  {
-                    widget_type: 'option_selector',
-                    widget_id: 'opt-1',
-                    label: 'Pick a purpose',
-                    options: [
-                      { value: 'leisure', label: 'Leisure' },
-                      { value: 'business', label: 'Business' },
-                    ],
-                  },
-                ],
-              },
-              trip: { id: TRIP_ID },
-              trip_version: null,
-              field_updated: ['destination'],
-            },
-          }),
-        });
-        // Update trip after first call so panel re-fetch shows destination
-        tripVersionState = tripVersion({ title: 'Paris Trip' });
-      } else {
+    await mockConciergeMessages(context, TRIP_ID, {
+      reply: (body, call) => {
+        if (call === 1) {
+          // First call: text "Plan a trip to Paris" → assistant returns option_selector widget
+          // Update trip after first call so panel re-fetch shows destination
+          tripVersionState = tripVersion({ title: 'Paris Trip' });
+          return {
+            user_message: chatMessage(TRIP_ID, {
+              id: 100,
+              content: 'Plan a trip to Paris',
+              role: 'user',
+            }),
+            assistant_message: chatMessage(TRIP_ID, {
+              id: 101,
+              content: 'Sure! When would you like to travel?',
+              role: 'assistant',
+              widgets: [
+                {
+                  widget_type: 'option_selector',
+                  widget_id: 'opt-1',
+                  label: 'Pick a purpose',
+                  options: [
+                    { value: 'leisure', label: 'Leisure' },
+                    { value: 'business', label: 'Business' },
+                  ],
+                },
+              ],
+            }),
+            trip: null,
+            trip_version: null,
+            field_updated: ['destination'],
+          };
+        }
         // Second call: widget interaction → assistant returns updated state with field highlight
-        expect(requestBody.widget_response).toBeTruthy();
-        expect(requestBody.widget_response.widget_type).toBe('option_selector');
+        expect(body.widget_response).toBeTruthy();
+        expect(body.widget_response?.widget_type).toBe('option_selector');
         tripVersionState = tripVersion({ title: 'Paris Trip', summary: 'Leisure' });
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            success: true,
-            data: {
-              user_message: {
-                id: 102,
-                content: '',
-                role: 'user',
-                message_type: 'text',
-                widget_response: requestBody.widget_response,
-              },
-              assistant_message: {
-                id: 103,
-                content: 'Got it. Leisure trip noted.',
-                role: 'assistant',
-                message_type: 'text',
-                widgets: [],
-              },
-              trip: { id: TRIP_ID },
-              trip_version: null,
-              field_updated: ['plan'],
-            },
+        return {
+          user_message: chatMessage(TRIP_ID, {
+            id: 102,
+            content: '',
+            role: 'user',
+            widget_response: body.widget_response,
           }),
-        });
-      }
+          assistant_message: chatMessage(TRIP_ID, {
+            id: 103,
+            content: 'Got it. Leisure trip noted.',
+            role: 'assistant',
+            widgets: [],
+          }),
+          trip: null,
+          trip_version: null,
+          field_updated: ['plan'],
+        };
+      },
     });
   });
 
@@ -298,5 +274,114 @@ test.describe('Concierge Your Itinerary panel — detailed plan view', () => {
     const day2 = page.getByTestId('trip-day-1');
     await expect(day2).toBeVisible();
     await expect(day2).toContainText('No items for this day');
+  });
+});
+
+test.describe('Concierge streamed reply (SMA-970)', () => {
+  const REPLY = 'Here are three hotels in Paris I love.';
+  const CHUNKS = splitIntoChunks(REPLY, 3); // ['Here are three ', 'hotels in Paris ', 'I love.']
+
+  test.beforeEach(async ({ context }) => {
+    await context.route('**/api/ai-chat/sessions', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: [{ session: baseSession, trip: baseTrip }] }),
+      });
+    });
+    await context.route(`**/api/trip/${TRIP_ID}*`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: { trip: baseTrip, active_quote: null } }),
+      });
+    });
+    await context.route(`**/api/trip/${TRIP_ID}/current-version*`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: tripVersion() }),
+      });
+    });
+    await mockConciergeMessages(context, TRIP_ID, {
+      stages: ['searching_hotels'],
+      chunks: () => CHUNKS,
+      reply: () => ({
+        user_message: chatMessage(TRIP_ID, { id: 300, content: 'Hotels in Paris?', role: 'user' }),
+        assistant_message: chatMessage(TRIP_ID, { id: 301, content: REPLY, role: 'assistant' }),
+        trip: null,
+        trip_version: null,
+        field_updated: [],
+      }),
+    });
+  });
+
+  test('shows the status line, then partial text, before the final reply lands', async ({
+    page,
+  }) => {
+    // Pause before the 1st delta (status showing), the 2nd delta (first chunk
+    // showing) and `done` (all text streamed, turn not finished).
+    const stream = await holdConciergeStream(page, ['delta', 'delta:2', 'done']);
+    await gotoPage(page, '/concierge');
+
+    const input = page.getByPlaceholder(/.+/).first();
+    await expect(input).toBeVisible({ timeout: 10_000 });
+    await input.fill('Hotels in Paris?');
+    await input.press('Enter');
+
+    // `user_message` + `status` arrived; no reply text yet.
+    await expect(page.getByText('Hotels in Paris?')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('stream-status')).toHaveText('Searching hotels…');
+    await expect(page.getByTestId('streaming-reply')).toHaveCount(0);
+
+    // First delta: partial text replaces the status line.
+    await stream.release();
+    const streaming = page.getByTestId('streaming-reply');
+    await expect(streaming).toContainText(CHUNKS[0].trim());
+    await expect(streaming).not.toContainText(CHUNKS[1].trim());
+    await expect(page.getByTestId('stream-status')).toHaveCount(0);
+
+    // Remaining deltas: the whole text is shown while `done` is still pending.
+    await stream.release();
+    await expect(streaming).toContainText(REPLY);
+
+    // `done`: the saved reply replaces the streamed preview (shown once).
+    await stream.release();
+    await expect(streaming).toHaveCount(0);
+    await expect(page.getByText(REPLY)).toHaveCount(1);
+  });
+
+  test('falls back to plain POST /messages when the stream route is missing', async ({ page }) => {
+    // Deliberately exercises the non-streaming path: the stream answers 404
+    // (route not deployed), so the client resends via `/messages`. Page
+    // routes take precedence over the context routes from beforeEach.
+    const sends: string[] = [];
+    page.on('request', (req) => {
+      if (req.method() === 'POST' && req.url().includes(`/ai-chat/trips/${TRIP_ID}/messages`)) {
+        sends.push(new URL(req.url()).pathname);
+      }
+    });
+    await mockConciergeMessages(page, TRIP_ID, {
+      stream: 'unavailable',
+      reply: () => ({
+        user_message: chatMessage(TRIP_ID, { id: 300, content: 'Hotels in Paris?', role: 'user' }),
+        assistant_message: chatMessage(TRIP_ID, { id: 301, content: REPLY, role: 'assistant' }),
+        trip: null,
+        trip_version: null,
+        field_updated: [],
+      }),
+    });
+    await gotoPage(page, '/concierge');
+
+    const input = page.getByPlaceholder(/.+/).first();
+    await expect(input).toBeVisible({ timeout: 10_000 });
+    await input.fill('Hotels in Paris?');
+    await input.press('Enter');
+
+    await expect(page.getByText(REPLY)).toBeVisible({ timeout: 10_000 });
+    expect(sends).toEqual([
+      `/api/ai-chat/trips/${TRIP_ID}/messages/stream`,
+      `/api/ai-chat/trips/${TRIP_ID}/messages`,
+    ]);
   });
 });

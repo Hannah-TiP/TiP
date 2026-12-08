@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { gotoPage } from './support/navigation';
+import { chatMessage, mockConciergeMessages } from './support/concierge-stream';
 
 // SMA-150: the AI-concierge passenger-count stepper must render localized
 // "Adults (12+)" / "Kids (under 12)" labels — never the English backend-supplied
@@ -69,52 +70,30 @@ test.describe('Concierge passenger picker — Korean i18n', () => {
       });
     });
 
-    await context.route(`**/api/ai-chat/trips/${TRIP_ID}/messages*`, async (route) => {
-      if (route.request().method() === 'GET') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: [] }),
-        });
-        return;
-      }
-
-      // POST: assistant responds with a number_stepper carrying the English
-      // backend labels — the FE must localize these in KR mode.
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: {
-            user_message: {
-              id: 100,
-              content: 'Two adults',
-              role: 'user',
-              message_type: 'text',
-            },
-            assistant_message: {
-              id: 101,
-              content: 'How many travelers?',
-              role: 'assistant',
-              message_type: 'text',
-              widgets: [
-                {
-                  widget_type: 'number_stepper',
-                  widget_id: 'step-1',
-                  fields: [
-                    { key: 'adults', label: 'Adults (12+)', min: 1, max: 10, default: 2 },
-                    { key: 'kids', label: 'Kids (under 12)', min: 0, max: 6, default: 0 },
-                  ],
-                },
+    // POST: assistant responds with a number_stepper carrying the English
+    // backend labels — the FE must localize these in KR mode.
+    await mockConciergeMessages(context, TRIP_ID, {
+      reply: () => ({
+        user_message: chatMessage(TRIP_ID, { id: 100, content: 'Two adults', role: 'user' }),
+        assistant_message: chatMessage(TRIP_ID, {
+          id: 101,
+          content: 'How many travelers?',
+          role: 'assistant',
+          widgets: [
+            {
+              widget_type: 'number_stepper',
+              widget_id: 'step-1',
+              fields: [
+                { key: 'adults', label: 'Adults (12+)', min: 1, max: 10, default: 2 },
+                { key: 'kids', label: 'Kids (under 12)', min: 0, max: 6, default: 0 },
               ],
             },
-            trip: { id: TRIP_ID },
-            trip_version: null,
-            field_updated: [],
-          },
+          ],
         }),
-      });
+        trip: null,
+        trip_version: null,
+        field_updated: [],
+      }),
     });
   });
 

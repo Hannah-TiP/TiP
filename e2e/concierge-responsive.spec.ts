@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { gotoPage } from './support/navigation';
+import { chatMessage, mockConciergeMessages } from './support/concierge-stream';
 
 // Mobile concierge layout (SMA-67). The 3-panel desktop layout collapses to a
 // chat-only view at < md, with the conversation sidebar and trip detail panel
@@ -66,40 +67,23 @@ test.describe('Concierge responsive layout (375px)', () => {
       });
     });
 
-    await context.route(`**/api/ai-chat/trips/${TRIP_ID}/messages*`, async (route) => {
-      if (route.request().method() === 'GET') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: [] }),
-        });
-        return;
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: {
-            user_message: {
-              id: 100,
-              content: 'Plan a trip to Paris',
-              role: 'user',
-              message_type: 'text',
-            },
-            assistant_message: {
-              id: 101,
-              content: 'Wonderful — let us begin.',
-              role: 'assistant',
-              message_type: 'text',
-              widgets: [],
-            },
-            trip: { id: TRIP_ID },
-            trip_version: null,
-            field_updated: [],
-          },
+    await mockConciergeMessages(context, TRIP_ID, {
+      reply: () => ({
+        user_message: chatMessage(TRIP_ID, {
+          id: 100,
+          content: 'Plan a trip to Paris',
+          role: 'user',
         }),
-      });
+        assistant_message: chatMessage(TRIP_ID, {
+          id: 101,
+          content: 'Wonderful — let us begin.',
+          role: 'assistant',
+          widgets: [],
+        }),
+        trip: null,
+        trip_version: null,
+        field_updated: [],
+      }),
     });
   });
 
