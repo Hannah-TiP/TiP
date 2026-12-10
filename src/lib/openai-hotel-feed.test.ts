@@ -41,7 +41,14 @@ const hotel: Hotel = {
 };
 
 function build(hotels: Hotel[], ids = new Set([5])) {
-  return buildHotelFeed(hotels, [city], [region], [country], ids, 'https://www.travelinyourpocket.com');
+  return buildHotelFeed(
+    hotels,
+    [city],
+    [region],
+    [country],
+    ids,
+    'https://www.travelinyourpocket.com',
+  );
 }
 
 describe('hotel property feed', () => {
