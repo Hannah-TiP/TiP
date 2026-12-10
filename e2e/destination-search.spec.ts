@@ -172,4 +172,63 @@ test.describe('SMA-91 unified destination search', () => {
     expect(url.searchParams.has('cityId')).toBe(false);
     expect(url.searchParams.get('city')).toBe('France');
   });
+
+  // SMA-992: the hero autocomplete lists hotels whose name matches the query
+  // BELOW the destinations; tapping one opens its detail page.
+  test('Home hero: lists matching hotels under destinations and opens the hotel page', async ({
+    page,
+  }) => {
+    await page.route('**/api/hotels**', async (route: Route) => {
+      const q = new URL(route.request().url()).searchParams.get('q');
+      const items = q
+        ? [
+            {
+              id: 300,
+              slug: 'aman-paris',
+              status: 'published',
+              is_selected: true,
+              schema_version: 1,
+              name: { en: 'Aman Paris', kr: '아만 파리' },
+              address: { en: '8th arrondissement, Paris', kr: '파리 8구' },
+            },
+          ]
+        : [];
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: {
+            items,
+            total: items.length,
+            per_page: 6,
+            current_page: 1,
+            last_page: 1,
+            has_more: false,
+          },
+        }),
+      });
+    });
+
+    await gotoPage(page, '/');
+    await page.getByText('Destination', { exact: true }).first().click();
+    const hotelsRequest = page.waitForRequest(
+      (req) => req.url().includes('/api/hotels?') && req.url().includes('q=Paris'),
+    );
+    await page.getByPlaceholder('Search destinations...').fill('Paris');
+    const request = await hotelsRequest;
+    expect(new URL(request.url()).searchParams.get('per_page')).toBe('6');
+
+    const hotels = page.getByTestId('hotel-suggestions');
+    await expect(hotels).toContainText('Hotels');
+    await expect(hotels).toContainText('Aman Paris');
+    await expect(hotels).toContainText('Promotion +');
+    // Destinations stay on top.
+    const parisBox = await page.getByRole('button', { name: /Paris/ }).first().boundingBox();
+    const hotelsBox = await hotels.boundingBox();
+    expect(parisBox && hotelsBox && parisBox.y < hotelsBox.y).toBe(true);
+    await page.screenshot({ path: 'test-results/sma992-home-hotel-suggestions.png' });
+
+    await hotels.getByRole('link', { name: /Aman Paris/ }).click();
+    await page.waitForURL('**/hotel/aman-paris');
+  });
 });
