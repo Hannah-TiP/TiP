@@ -8,6 +8,7 @@ import { useLanguage, type Lang } from '@/contexts/LanguageContext';
 import { formatDate as formatDateI18n } from '@/lib/format-date';
 import { getStatusLabel, isTravelHistoryStatus } from '@/lib/trip-display';
 import { NEW_CONCIERGE_CHAT_HREF } from '@/lib/concierge-links';
+import { apiClient } from '@/lib/api-client';
 
 const STATUS_PRIORITY = [
   'draft',
@@ -86,7 +87,7 @@ function EmptyState() {
 
 function HeroCard({ item }: { item: TripWithVersion }) {
   const { t, lang } = useLanguage();
-  const title = item.currentVersion?.title?.trim() || 'New Trip';
+  const title = item.currentVersion?.title?.trim() || t('chat.new_trip');
   const startDate = item.currentVersion?.start_date || undefined;
   const endDate = item.currentVersion?.end_date || undefined;
   const nights = getNights(startDate, endDate);
@@ -158,7 +159,7 @@ function HeroCard({ item }: { item: TripWithVersion }) {
 
 function TripCard({ item }: { item: TripWithVersion }) {
   const { lang, t } = useLanguage();
-  const title = item.currentVersion?.title?.trim() || 'New Trip';
+  const title = item.currentVersion?.title?.trim() || t('chat.new_trip');
   const startDate = item.currentVersion?.start_date || undefined;
   const endDate = item.currentVersion?.end_date || undefined;
   const nights = getNights(startDate, endDate);
@@ -203,17 +204,48 @@ function TripCard({ item }: { item: TripWithVersion }) {
   );
 }
 
+/**
+ * The customer's concierge chat (SMA-991). The backend opens one at signup
+ * (and once for members who had none), so it is here from the first visit —
+ * no need to tap 여행 계획하기 first. A bare `/concierge` resumes the
+ * last-used conversation, like the header's CONCIERGE item.
+ */
+function ConciergeChatCard() {
+  const { t } = useLanguage();
+  return (
+    <Link
+      href="/concierge"
+      prefetch={false}
+      data-testid="my-page-concierge-chat"
+      className="flex items-center justify-between gap-4 rounded-xl border border-[#C4956A]/40 bg-white px-6 py-5 hover:border-[#C4956A] hover:shadow-sm transition-all"
+    >
+      <div>
+        <h3 className="font-semibold text-gray-900">{t('my_page.concierge_chat_title')}</h3>
+        <p className="text-sm text-gray-500">{t('my_page.concierge_chat_hint')}</p>
+      </div>
+      <span className="shrink-0 rounded-full bg-[#1E3D2F] px-5 py-2 text-sm font-medium text-white">
+        {t('my_page.concierge_chat_open')}
+      </span>
+    </Link>
+  );
+}
+
 export default function MyPageUpcomingTravels() {
   const { t, lang } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [trips, setTrips] = useState<TripWithVersion[]>([]);
+  const [hasChat, setHasChat] = useState(false);
 
   useEffect(() => {
     const load = async () => {
       try {
-        const loaded = await getTripsWithVersions({ language: lang });
+        const [loaded, sessions] = await Promise.all([
+          getTripsWithVersions({ language: lang }),
+          apiClient.listChatSessions().catch(() => []),
+        ]);
         const shown = loaded.filter(({ trip }) => !isTravelHistoryStatus(trip.status));
         setTrips(sortByPriority(shown));
+        setHasChat(sessions.length > 0);
       } finally {
         setLoading(false);
       }
@@ -228,6 +260,11 @@ export default function MyPageUpcomingTravels() {
   return (
     <div className="min-h-screen bg-gray-50">
       {loading && <LoadingSkeleton />}
+      {!loading && hasChat && (
+        <div className="max-w-7xl mx-auto px-4 md:px-6 mt-8">
+          <ConciergeChatCard />
+        </div>
+      )}
       {!loading && trips.length === 0 && <EmptyState />}
 
       {!loading && featured && (
