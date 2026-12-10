@@ -19,6 +19,12 @@ export const metadata: Metadata = {
     icon: '/bible_TIP_profil_400x400px.svg',
     apple: '/bible_TIP_profil_400x400px.svg',
   },
+  // Search-engine ownership checks (SMA-990). Rendered in every page's <head>.
+  verification: {
+    other: {
+      'naver-site-verification': 'cc2a5be221feb77d64fa9732ab97f29a161aa8db',
+    },
+  },
 };
 
 export default async function RootLayout({
