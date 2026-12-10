@@ -29,12 +29,7 @@ function clean(value: string, max: number): string {
 function validHttps(value: string): boolean {
   try {
     const url = new URL(value);
-    return (
-      url.protocol === 'https:' &&
-      !url.username &&
-      !url.password &&
-      value.length <= 2048
-    );
+    return url.protocol === 'https:' && !url.username && !url.password && value.length <= 2048;
   } catch {
     return false;
   }
