@@ -11,6 +11,8 @@ export interface MagazineListFilters {
   city_id?: number | null;
   brand_id?: number | null;
   tag?: string | null;
+  /** Free-text search (SMA-993); trimmed, omitted when blank. */
+  q?: string | null;
   language?: string;
   page?: number;
   per_page?: number;
@@ -29,6 +31,8 @@ export function magazineArticlesQuery(filters: MagazineListFilters): URLSearchPa
   if (filters.city_id != null) params.set('city_id', String(filters.city_id));
   if (filters.brand_id != null) params.set('brand_id', String(filters.brand_id));
   if (filters.tag) params.set('tag', filters.tag);
+  const q = filters.q?.trim();
+  if (q) params.set('q', q);
   if (filters.language) params.set('language', filters.language);
   if (filters.page != null) params.set('page', String(filters.page));
   if (filters.per_page != null) params.set('per_page', String(filters.per_page));

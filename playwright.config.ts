@@ -48,6 +48,7 @@ const AUTH_REQUIRED_SPECS = [
 const PR_SMOKE_SPECS = [
   '**/navigation.spec.ts',
   '**/magazine-article.spec.ts',
+  '**/magazine-search.spec.ts',
   '**/dream-hotels-pagination.spec.ts',
   '**/dream-hotels-map-gating.spec.ts',
   '**/more-dreams-sections.spec.ts',

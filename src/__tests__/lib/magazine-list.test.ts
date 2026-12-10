@@ -38,4 +38,10 @@ describe('magazineArticlesQuery', () => {
     const query = magazineArticlesQuery({ tag: '' });
     expect(query.has('tag')).toBe(false);
   });
+
+  it('forwards a trimmed search query and omits a blank one (SMA-993)', () => {
+    expect(magazineArticlesQuery({ q: '  aman tokyo ' }).get('q')).toBe('aman tokyo');
+    expect(magazineArticlesQuery({ q: '   ' }).has('q')).toBe(false);
+    expect(magazineArticlesQuery({ q: null }).has('q')).toBe(false);
+  });
 });
