@@ -306,6 +306,7 @@
   "destination.type_country": "Country",
   "destination.type_region": "Region",
   "destination.type_city": "City",
+  "destination.hotels_title": "Hotels",
   "birth_date.placeholder": "MM/DD/YYYY",
   "birth_date.clear": "Clear",
   "birth_date.done": "Done",

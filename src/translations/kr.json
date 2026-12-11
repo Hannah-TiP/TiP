@@ -306,6 +306,7 @@
   "destination.type_country": "국가",
   "destination.type_region": "지역",
   "destination.type_city": "도시",
+  "destination.hotels_title": "호텔",
   "birth_date.placeholder": "월/일/년",
   "birth_date.clear": "지우기",
   "birth_date.done": "완료",

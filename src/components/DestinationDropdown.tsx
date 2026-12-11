@@ -1,10 +1,14 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
 import { getLocalizedText } from '@/types/common';
 import { useLanguage, type TranslationKeys } from '@/contexts/LanguageContext';
 import { useDestinationSearch } from '@/hooks/useDestinationSearch';
+import { useHotelNameSearch } from '@/hooks/useHotelNameSearch';
 import type { DestinationSuggestion } from '@/types/destination';
+import { getHotelImages } from '@/types/hotel';
 import { LUCIDE_ICONS } from '@/lib/lucide-icons';
 
 export interface SelectedDestination {
@@ -54,6 +58,8 @@ export default function DestinationDropdown({
     language: lang,
     limit: 10,
   });
+  // SMA-992: hotels whose name matches the query, listed under destinations.
+  const { hotels } = useHotelNameSearch(searchQuery, { language: lang });
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -96,9 +102,11 @@ export default function DestinationDropdown({
           </div>
         ) : (
           <>
-            <p className="px-3 py-2 text-[11px] font-medium uppercase tracking-wider text-gray-400">
-              {isPopular ? t('destination.popular_title') : t('destination.title')}
-            </p>
+            {(suggestions.length > 0 || hotels.length === 0) && (
+              <p className="px-3 py-2 text-[11px] font-medium uppercase tracking-wider text-gray-400">
+                {isPopular ? t('destination.popular_title') : t('destination.title')}
+              </p>
+            )}
             {suggestions.map((dest) => (
               <button
                 key={`${dest.type}-${dest.id}`}
@@ -130,10 +138,57 @@ export default function DestinationDropdown({
                 </span>
               </button>
             ))}
-            {suggestions.length === 0 && (
+            {suggestions.length === 0 && hotels.length === 0 && (
               <p className="px-3 py-4 text-center text-[13px] text-gray-500">
                 {t('destination.no_results')}
               </p>
+            )}
+            {hotels.length > 0 && (
+              <div
+                data-testid="hotel-suggestions"
+                className={
+                  suggestions.length > 0 ? 'mt-1 border-t border-gray-100 pt-1' : undefined
+                }
+              >
+                <p className="px-3 py-2 text-[11px] font-medium uppercase tracking-wider text-gray-400">
+                  {t('destination.hotels_title')}
+                </p>
+                {hotels.map((hotel) => (
+                  <Link
+                    key={`hotel-${hotel.id}`}
+                    href={`/hotel/${hotel.slug}`}
+                    onClick={onClose}
+                    className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-left transition-colors hover:bg-gray-50"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="relative h-10 w-14 flex-shrink-0 overflow-hidden rounded">
+                        <Image
+                          src={getHotelImages(hotel)[0]}
+                          alt={getLocalizedText(hotel.name, lang)}
+                          fill
+                          sizes="56px"
+                          className="object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-[14px] font-medium text-green-dark">
+                          {getLocalizedText(hotel.name, lang)}
+                        </p>
+                        {hotel.address && (
+                          <p className="truncate text-[12px] text-gray-text">
+                            {getLocalizedText(hotel.address, lang)}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    {hotel.is_selected && (
+                      <span className="flex-shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-gold">
+                        {t('card.promotion_plus')}
+                      </span>
+                    )}
+                  </Link>
+                ))}
+              </div>
             )}
           </>
         )}
