@@ -118,7 +118,13 @@ test.describe('/magazine themes collapse (SMA-993)', () => {
   test('shows 10 themes, toggles View All Themes / Show Less', async ({ page }) => {
     await mockMagazine(page);
     await gotoPage(page, '/magazine');
-    const chips = page.locator('[data-testid="magazine-tag-chip"]');
+    // On a deployed URL the page server-renders the real themes before the
+    // browser refetch swaps in the mocked ones, and a few server-rendered
+    // (hidden) chips can linger. Scope to the mocked chips so the counts
+    // don't depend on the deployed backend's data.
+    const chips = page
+      .locator('[data-testid="magazine-tag-chip"]')
+      .filter({ hasText: /^Theme \d+$/ });
     await expect(chips.filter(visible)).toHaveCount(10);
     // Collapsed chips stay in the DOM as real links.
     await expect(chips).toHaveCount(14);
