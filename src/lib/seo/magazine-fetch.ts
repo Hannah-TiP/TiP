@@ -1,7 +1,12 @@
 import { cache } from 'react';
 import type { Lang } from '@/contexts/LanguageContext';
 import type { PaginatedData } from '@/types/common';
-import type { MagazineArticle, MagazineArticleDetail, MagazineArticleType } from '@/types/magazine';
+import type {
+  MagazineArticle,
+  MagazineArticleDetail,
+  MagazineArticleType,
+  MagazineFacetOptions,
+} from '@/types/magazine';
 
 const API_BASE_URL = process.env.API_BASE_URL || 'http://localhost:8000';
 
@@ -27,6 +32,26 @@ export const getMagazineIndexFirstPage = cache(
     }
   },
 );
+
+/**
+ * Server-side fetch of the magazine filter options (SMA-993) so the Themes
+ * links ship as real `<a href>` elements in the initial HTML — including the
+ * ones collapsed behind "View All Themes". Returns `null` on any failure; the
+ * client island falls back to its own fetch.
+ */
+export const getMagazineFacetsServer = cache(async (): Promise<MagazineFacetOptions | null> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/v2/magazine/facets`, {
+      headers: { 'Content-Type': 'application/json' },
+    });
+    if (!response.ok) return null;
+    const payload = (await response.json()) as { data?: MagazineFacetOptions };
+    return payload.data ?? null;
+  } catch (error) {
+    console.error('Magazine facets server fetch failed:', error);
+    return null;
+  }
+});
 
 /**
  * Server-side fetch of a published magazine article's full `seo_render` payload.
