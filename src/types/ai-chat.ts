@@ -214,6 +214,8 @@ export interface AIChatSessionMetadata {
   trip_id: number;
   status: AIChatSessionStatus;
   last_message_at?: string | null;
+  /** SMA-991: the chat the server opened for the customer at signup. */
+  is_welcome?: boolean;
   created_at?: string | null;
   updated_at?: string | null;
 }

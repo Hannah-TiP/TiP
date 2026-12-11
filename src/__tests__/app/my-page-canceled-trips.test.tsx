@@ -34,6 +34,10 @@ vi.mock('@/lib/trip-utils', () => ({
   getTripsWithVersions: vi.fn(),
 }));
 
+vi.mock('@/lib/api-client', () => ({
+  apiClient: { listChatSessions: vi.fn().mockResolvedValue([]) },
+}));
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
