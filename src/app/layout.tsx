@@ -39,6 +39,10 @@ export default async function RootLayout({
   return (
     <html lang={htmlLang} className="h-full">
       <head>
+        <meta
+          name="business-profile-verification"
+          content="NV4BF4KBXluHx5_yV1_EUTR4atAbwyPU_dW9qtIjMco"
+        />
         {/* eslint-disable-next-line @next/next/no-page-custom-font -- App Router layout, not Pages Router */}
         <link
           href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap"
