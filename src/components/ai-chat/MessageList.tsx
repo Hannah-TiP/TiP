@@ -254,11 +254,14 @@ export default function MessageList({
 
         {isLoading && streamStatus && (
           <p
-            className="font-inter text-xs text-gray-500 ml-1 animate-pulse"
+            className="font-inter text-xs text-gray-500 ml-1"
             data-testid="stream-status"
             role="status"
           >
-            {streamStatus}
+            {/* Keyed so each new label fades in (SMA-1017). */}
+            <span key={streamStatus} className="stream-status-text">
+              {streamStatus}
+            </span>
           </p>
         )}
 

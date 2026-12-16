@@ -369,7 +369,9 @@ export type AIChatStreamStage =
   | 'searching_hotels'
   | 'searching_activities'
   | 'searching_restaurants'
-  | 'updating_trip';
+  | 'updating_trip'
+  // SMA-1017: a search finished and the model is weighing the results.
+  | 'choosing';
 
 /** `status` event — a slow step is running. */
 export interface AIChatStreamStatus {
