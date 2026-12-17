@@ -103,3 +103,52 @@ body {
     animation: none;
   }
 }
+
+/* Concierge wait status (SMA-1017): each new label fades in, then a soft
+   shimmer sweeps across it while Jenny works. */
+@keyframes stream-status-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes stream-status-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.stream-status-text {
+  display: inline-block;
+  color: transparent;
+  background-image: linear-gradient(
+    90deg,
+    #6b7280 0%,
+    #6b7280 40%,
+    #d1d5db 50%,
+    #6b7280 60%,
+    #6b7280 100%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation:
+    stream-status-in 250ms ease-out,
+    stream-status-shimmer 2.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stream-status-text {
+    color: inherit;
+    background-image: none;
+    animation: none;
+  }
+}

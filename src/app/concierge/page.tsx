@@ -32,6 +32,7 @@ import { uploadChatAttachment } from '@/lib/chat-attachment-upload';
 import { ConciergeStreamError, sendConciergeMessage } from '@/lib/concierge-stream';
 import { useLanguage, type TranslationKeys } from '@/contexts/LanguageContext';
 import { usePreviewMode } from '@/hooks/usePreviewMode';
+import { useStall } from '@/hooks/useStall';
 import {
   emptyMessageStore,
   INITIAL_HISTORY_LIMIT,
@@ -50,6 +51,7 @@ const STREAM_STAGE_KEYS: Record<AIChatStreamStage, TranslationKeys> = {
   searching_activities: 'chat.stream_status.searching_activities',
   searching_restaurants: 'chat.stream_status.searching_restaurants',
   updating_trip: 'chat.stream_status.updating_trip',
+  choosing: 'chat.stream_status.choosing',
 };
 
 function sortSessions(
@@ -122,6 +124,11 @@ function ConciergeContent() {
   // SMA-970: the reply as Jenny writes it, and the slow step running (if any).
   const [streamingText, setStreamingText] = useState('');
   const [streamStage, setStreamStage] = useState<AIChatStreamStage | null>(null);
+  // SMA-1017: bumped on every sign of progress so the stall countdown
+  // restarts; a long silence swaps the status line for "almost there".
+  const [streamActivity, setStreamActivity] = useState(0);
+  const streamStalled = useStall(isLoading, streamActivity);
+  const bumpStreamActivity = () => setStreamActivity((n) => n + 1);
 
   const sessions = useMemo(
     () => sortSessions(rawSessions, detailsByTripId),
@@ -129,6 +136,16 @@ function ConciergeContent() {
   );
 
   const messages = useMemo(() => sortedMessages(messageStore), [messageStore]);
+
+  // SMA-1017: the line beside the typing dots is never empty while Jenny
+  // works — a long silence reassures, a known step names itself, and before
+  // any step "thinking". Streamed text speaks for itself (no line).
+  let streamStatusLabel: string | null = null;
+  if (isLoading) {
+    if (streamStalled) streamStatusLabel = t('chat.stream_status.almost');
+    else if (streamStage) streamStatusLabel = t(STREAM_STAGE_KEYS[streamStage]);
+    else if (!streamingText) streamStatusLabel = t('chat.stream_status.thinking');
+  }
   // Newest shown message id, read at send time (SMA-970 lost-send recovery).
   // A ref so sends started from the bootstrap closure see the current thread.
   const newestMessageIdRef = useRef(0);
@@ -431,6 +448,7 @@ function ConciergeContent() {
     });
 
     setIsLoading(true);
+    bumpStreamActivity();
     setError(null);
 
     try {
@@ -456,9 +474,13 @@ function ConciergeContent() {
             setPendingMessage(null);
             setMessageStore((prev) => mergeMessages(prev, [userMessage]));
           },
-          onStatus: setStreamStage,
+          onStatus: (stage) => {
+            setStreamStage(stage);
+            bumpStreamActivity();
+          },
           onText: (text) => {
             setStreamingText(text);
+            bumpStreamActivity();
             // Writing again means the slow step finished.
             if (text) setStreamStage(null);
           },
@@ -755,7 +777,7 @@ function ConciergeContent() {
             isLoadingOlder={isLoadingOlder}
             onLoadOlder={loadOlderMessages}
             streamingText={streamingText}
-            streamStatus={streamStage ? t(STREAM_STAGE_KEYS[streamStage]) : null}
+            streamStatus={streamStatusLabel}
           />
           {activeSession && (
             <RequestHumanCTA

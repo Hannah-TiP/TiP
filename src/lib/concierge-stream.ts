@@ -75,6 +75,7 @@ const KNOWN_STAGES: readonly AIChatStreamStage[] = [
   'searching_activities',
   'searching_restaurants',
   'updating_trip',
+  'choosing',
 ];
 
 function isKnownStage(stage: string): stage is AIChatStreamStage {

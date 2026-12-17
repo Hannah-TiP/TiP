@@ -10,6 +10,7 @@ import type {
 import type { Trip } from '@/types/trip';
 import type { ConciergeStreamHandlers } from '@/lib/concierge-stream';
 import { ApiError } from '@/lib/api-error';
+import { STALL_MS } from '@/hooks/useStall';
 
 // SMA-970: the concierge page drives the streamed reply into the REAL
 // MessageList, applies `done` like the non-streaming response, and resyncs
@@ -82,6 +83,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.clearAllMocks();
 });
@@ -184,5 +186,57 @@ describe('Concierge — streaming send (SMA-970)', () => {
     await send('Hotels in Paris?');
 
     await waitFor(() => expect(screen.getByText(en['chat.stream_interrupted'])).toBeTruthy());
+  });
+});
+
+describe('Concierge — wait status (SMA-1017)', () => {
+  function holdStream(): { handlers: () => ConciergeStreamHandlers } {
+    let handlers: ConciergeStreamHandlers = {};
+    vi.mocked(sendConciergeMessage).mockImplementation((_t, _p, _l, h = {}) => {
+      handlers = h;
+      return new Promise(() => {});
+    });
+    return { handlers: () => handlers };
+  }
+
+  const status = () => screen.getByTestId('stream-status').textContent;
+
+  it('shows "thinking" right after send, then the stage, then "choosing"', async () => {
+    const stream = holdStream();
+    await send('Hotels in Paris?');
+
+    expect(status()).toBe(en['chat.stream_status.thinking']);
+
+    act(() => stream.handlers().onStatus?.('searching_hotels'));
+    expect(status()).toBe(en['chat.stream_status.searching_hotels']);
+
+    act(() => stream.handlers().onStatus?.('choosing'));
+    expect(status()).toBe(en['chat.stream_status.choosing']);
+  });
+
+  it('reassures after STALL_MS of silence and resets on the next event', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const stream = holdStream();
+    await send('Hotels in Paris?');
+    act(() => stream.handlers().onStatus?.('searching_hotels'));
+
+    act(() => vi.advanceTimersByTime(STALL_MS - 100));
+    expect(status()).toBe(en['chat.stream_status.searching_hotels']);
+    act(() => vi.advanceTimersByTime(200));
+    expect(status()).toBe(en['chat.stream_status.almost']);
+
+    // News resets to the real label and restarts the countdown.
+    act(() => stream.handlers().onStatus?.('choosing'));
+    expect(status()).toBe(en['chat.stream_status.choosing']);
+    act(() => vi.advanceTimersByTime(STALL_MS - 100));
+    expect(status()).toBe(en['chat.stream_status.choosing']);
+
+    // Streamed text hides the line, until the text itself stalls.
+    act(() => stream.handlers().onText?.('Here are'));
+    expect(screen.queryByTestId('stream-status')).toBeNull();
+    act(() => vi.advanceTimersByTime(STALL_MS + 100));
+    expect(status()).toBe(en['chat.stream_status.almost']);
+    act(() => stream.handlers().onText?.('Here are three'));
+    expect(screen.queryByTestId('stream-status')).toBeNull();
   });
 });

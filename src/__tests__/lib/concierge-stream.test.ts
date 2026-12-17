@@ -112,6 +112,20 @@ describe('sendConciergeMessage (SMA-970) — streaming', () => {
     expect(JSON.parse(init.body)).toEqual(PAYLOAD);
   });
 
+  it('passes the choosing stage through (SMA-1017)', async () => {
+    mockFetch.mockResolvedValueOnce(
+      streamResponse([
+        sse('user_message', USER) +
+          sse('status', { stage: 'searching_hotels' }) +
+          sse('status', { stage: 'choosing' }) +
+          sse('done', DONE),
+      ]),
+    );
+    const onStatus = vi.fn();
+    await sendConciergeMessage(7, PAYLOAD, 'en', { onStatus }, OPTIONS);
+    expect(onStatus.mock.calls).toEqual([['searching_hotels'], ['choosing']]);
+  });
+
   it('omits ?language= when none is given', async () => {
     mockFetch.mockResolvedValueOnce(streamResponse([sse('user_message', USER), sse('done', DONE)]));
     await sendConciergeMessage(7, PAYLOAD, undefined, {}, OPTIONS);
