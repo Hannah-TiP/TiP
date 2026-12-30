@@ -7,9 +7,11 @@ import Footer from '@/components/Footer';
 import HotelMap from '@/components/HotelMap';
 import PreviewBanner from '@/components/PreviewBanner';
 import HotelCard from '@/components/HotelCard';
+import SelectedFilterChip from '@/components/SelectedFilterChip';
 import { apiClient } from '@/lib/api-client';
 import { usePreviewMode } from '@/hooks/usePreviewMode';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useSelectedFilter } from '@/hooks/useSelectedFilter';
 import { useDestinationSearch } from '@/hooks/useDestinationSearch';
 import { useLanguage, type TranslationKeys } from '@/contexts/LanguageContext';
 import { useInfiniteList } from '@/lib/use-infinite-list';
@@ -58,6 +60,9 @@ function DreamHotelsContent() {
   const [reviewAggregates, setReviewAggregates] = useState<Record<number, ReviewAggregate>>({});
 
   const { isPreview } = usePreviewMode();
+  // `?selected=true` (home "Selected" → View all, SMA-1085): only admin-selected
+  // hotels, in the backend's admin-chosen order.
+  const { selectedOnly, clearSelected } = useSelectedFilter();
 
   // Filter state
   const [selectedStarRating, setSelectedStarRating] = useState('');
@@ -134,12 +139,14 @@ function DreamHotelsContent() {
         city_id: destinationFilter.city_id,
         star_rating: selectedStarRating || undefined,
         q: trimmedSearch,
+        selected: selectedOnly || undefined,
         page,
         per_page: HOTELS_PER_PAGE,
       }),
     [
       lang,
       isPreview,
+      selectedOnly,
       destinationFilter.country_id,
       destinationFilter.region_id,
       destinationFilter.city_id,
@@ -157,6 +164,7 @@ function DreamHotelsContent() {
   } = useInfiniteList<Hotel>(fetchHotelsPage, [
     lang,
     isPreview,
+    selectedOnly,
     destinationFilter.country_id,
     destinationFilter.region_id,
     destinationFilter.city_id,
@@ -221,7 +229,8 @@ function DreamHotelsContent() {
       .slice(0, 8);
   }, [hotels, hotelSearch]);
 
-  const hasActiveFilters = selectedDestination || selectedStarRating || hotelSearch.trim();
+  const hasActiveFilters =
+    selectedOnly || selectedDestination || selectedStarRating || hotelSearch.trim();
 
   const clearFilters = useCallback(() => {
     setSelectedDestination(null);
@@ -231,7 +240,8 @@ function DreamHotelsContent() {
     setOpenDropdown(null);
     setIsSearchFocused(false);
     setIsDestinationFocused(false);
-  }, []);
+    if (selectedOnly) clearSelected();
+  }, [selectedOnly, clearSelected]);
 
   const handleSelectDestination = useCallback(
     (dest: DestinationSuggestion) => {
@@ -577,8 +587,9 @@ function DreamHotelsContent() {
             {t('dream_hotels.curated_for_you')}
           </span>
           <h2 className="mt-3 font-primary text-[28px] italic text-green-dark md:text-[36px] lg:text-[42px]">
-            {t('dream_hotels.featured_title')}
+            {selectedOnly ? t('selected_filter.hotels_title') : t('dream_hotels.featured_title')}
           </h2>
+          {selectedOnly && <SelectedFilterChip onClear={clearSelected} />}
         </div>
 
         {isLoading && hotels.length === 0 ? (

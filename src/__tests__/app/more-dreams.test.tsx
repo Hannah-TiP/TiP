@@ -25,9 +25,12 @@ vi.stubGlobal(
   },
 );
 
+// Mutable so the `?selected=true` tests (SMA-1085) can set the URL query.
+const navState = vi.hoisted(() => ({ search: '', replace: vi.fn() }));
+
 vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(navState.search),
+  useRouter: () => ({ push: vi.fn(), replace: navState.replace, back: vi.fn() }),
 }));
 
 vi.mock('@/contexts/LanguageContext', () => ({
@@ -277,5 +280,48 @@ describe('MoreDreamsPage — destination options (SMA-247)', () => {
     fireEvent.click(screen.getByRole('button', { name: /All Destinations/i }));
 
     expect(await screen.findByRole('button', { name: 'Ushuaia' })).toBeTruthy();
+  });
+});
+
+describe('MoreDreamsPage — ?selected=true (SMA-1085)', () => {
+  afterEach(() => {
+    navState.search = '';
+  });
+
+  it('fetches only selected local experiences, hides restaurants, and shows a clearable chip', async () => {
+    navState.search = 'selected=true';
+    vi.mocked(apiClient.getActivities).mockResolvedValue(
+      page([{ ...localExperience, is_selected: true }]),
+    );
+    vi.mocked(apiClient.getRestaurants).mockResolvedValue(page([restaurant]));
+    vi.mocked(apiClient.getExperienceDestinations).mockResolvedValue([paris]);
+
+    render(<MoreDreamsPage />);
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Selected Experiences' }),
+    ).toBeTruthy();
+    expect(vi.mocked(apiClient.getActivities).mock.calls[0][0]).toMatchObject({
+      selected: true,
+      kind: 'local_experience',
+    });
+    // Restaurants have no Selected flag — not fetched, section hidden.
+    expect(apiClient.getRestaurants).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('section-restaurants')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Selected filter' }));
+    expect(navState.replace).toHaveBeenCalledWith('/', { scroll: false });
+  });
+
+  it('does not send selected without the query param', async () => {
+    vi.mocked(apiClient.getActivities).mockResolvedValue(page([localExperience]));
+    vi.mocked(apiClient.getRestaurants).mockResolvedValue(page([restaurant]));
+    vi.mocked(apiClient.getExperienceDestinations).mockResolvedValue([paris]);
+
+    render(<MoreDreamsPage />);
+
+    await screen.findByRole('heading', { level: 2, name: /Activities & Experiences/i });
+    expect(vi.mocked(apiClient.getActivities).mock.calls[0][0]?.selected).toBeUndefined();
+    expect(screen.queryByTestId('selected-filter-chip')).toBeNull();
   });
 });

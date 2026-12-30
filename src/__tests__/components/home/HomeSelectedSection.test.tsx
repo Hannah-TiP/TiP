@@ -105,4 +105,38 @@ describe('HomeSelectedSection (SMA-975)', () => {
     expect(await screen.findByTestId('home-selected-activities')).toBeTruthy();
     expect(screen.queryByTestId('home-selected-hotels')).toBeNull();
   });
+
+  it('fetches every selected item (not just 4) and links each row to its Selected list (SMA-1085)', async () => {
+    const hotels = Array.from({ length: 6 }, (_, i) => ({
+      ...selectedHotel,
+      id: i + 1,
+      slug: `h-${i + 1}`,
+    }));
+    vi.mocked(apiClient.getHotels).mockResolvedValue(page(hotels));
+    vi.mocked(apiClient.getActivities).mockResolvedValue(page([selectedActivity]));
+
+    render(<HomeSelectedSection />);
+
+    expect(await screen.findByTestId('home-selected-hotels')).toBeTruthy();
+    expect(apiClient.getHotels).toHaveBeenCalledWith(expect.objectContaining({ per_page: 50 }));
+    expect(apiClient.getActivities).toHaveBeenCalledWith(expect.objectContaining({ per_page: 50 }));
+    // API order preserved, all six rendered.
+    expect(screen.getAllByTestId('hotel-card').map((c) => c.textContent)).toEqual([
+      'h-1',
+      'h-2',
+      'h-3',
+      'h-4',
+      'h-5',
+      'h-6',
+    ]);
+    expect(screen.getByTestId('home-selected-hotels-view-all').getAttribute('href')).toBe(
+      '/dream-hotels?selected=true',
+    );
+    expect(screen.getByTestId('home-selected-activities-view-all').getAttribute('href')).toBe(
+      '/more-dreams?selected=true',
+    );
+    // >4 hotels → arrows; 1 activity → none.
+    expect(screen.getByTestId('home-selected-hotels-next')).toBeTruthy();
+    expect(screen.queryByTestId('home-selected-activities-next')).toBeNull();
+  });
 });
