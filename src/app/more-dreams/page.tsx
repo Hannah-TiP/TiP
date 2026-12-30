@@ -7,9 +7,11 @@ import Footer from '@/components/Footer';
 import PreviewBanner from '@/components/PreviewBanner';
 import DraftBadge from '@/components/DraftBadge';
 import ActivityCard from '@/components/ActivityCard';
+import SelectedFilterChip from '@/components/SelectedFilterChip';
 import EntityRatingBadge from '@/components/reviews/EntityRatingBadge';
 import { apiClient } from '@/lib/api-client';
 import { usePreviewMode } from '@/hooks/usePreviewMode';
+import { useSelectedFilter } from '@/hooks/useSelectedFilter';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useInfiniteList } from '@/lib/use-infinite-list';
 import { getImageUrl, getLocalizedText } from '@/types/common';
@@ -34,6 +36,10 @@ function isLocalExperience(activity: Activity): boolean {
 function MoreDreamsContent() {
   const { t, lang } = useLanguage();
   const { isPreview } = usePreviewMode();
+  // `?selected=true` (home "Selected" → View all, SMA-1085): only admin-selected
+  // local experiences, in the backend's admin-chosen order. Restaurants have no
+  // Selected flag, so that section is hidden while the filter is on.
+  const { selectedOnly, clearSelected } = useSelectedFilter();
 
   // Filter state
   const [selectedCity, setSelectedCity] = useState<City | null>(null);
@@ -67,6 +73,7 @@ function MoreDreamsContent() {
           kind: 'local_experience',
           include_draft: isPreview,
           city_id: cityId,
+          selected: selectedOnly || undefined,
           page,
           per_page: MORE_DREAMS_PER_PAGE,
         })
@@ -74,7 +81,7 @@ function MoreDreamsContent() {
         // truth, but if any package items leak into the local_experience
         // bucket, drop them — packages now live on /signature-journeys.
         .then((result) => ({ ...result, items: result.items.filter(isLocalExperience) })),
-    [lang, isPreview, cityId],
+    [lang, isPreview, cityId, selectedOnly],
   );
 
   const {
@@ -86,14 +93,16 @@ function MoreDreamsContent() {
     sentinelRef: restaurantsSentinel,
   } = useInfiniteList<Restaurant>(
     (page) =>
-      apiClient.getRestaurants({
-        language: lang,
-        include_draft: isPreview,
-        city_id: cityId,
-        page,
-        per_page: MORE_DREAMS_PER_PAGE,
-      }),
-    [lang, isPreview, cityId],
+      selectedOnly
+        ? Promise.resolve({ items: [], hasMore: false, total: 0, page: 1 })
+        : apiClient.getRestaurants({
+            language: lang,
+            include_draft: isPreview,
+            city_id: cityId,
+            page,
+            per_page: MORE_DREAMS_PER_PAGE,
+          }),
+    [lang, isPreview, cityId, selectedOnly],
   );
 
   // Load the destination options once on mount. Sourced from the published
@@ -274,6 +283,8 @@ function MoreDreamsContent() {
             {getLocalizedText(selectedCity.name)}
           </p>
         )}
+
+        {selectedOnly && <SelectedFilterChip onClear={clearSelected} />}
       </section>
 
       {/* Initial loading state — shown only on the very first load (before
@@ -295,13 +306,16 @@ function MoreDreamsContent() {
         >
           <div className="py-20 text-center">
             <p className="text-gray-text">
-              {selectedCity
+              {selectedCity || selectedOnly
                 ? t('more_dreams.empty_nothing_found')
                 : t('more_dreams.empty_no_experiences')}
             </p>
-            {selectedCity && (
+            {(selectedCity || selectedOnly) && (
               <button
-                onClick={() => setSelectedCity(null)}
+                onClick={() => {
+                  setSelectedCity(null);
+                  if (selectedOnly) clearSelected();
+                }}
                 className="mt-4 text-[14px] font-medium text-gold underline hover:no-underline"
               >
                 {t('discover.clear_filter')}
@@ -322,7 +336,9 @@ function MoreDreamsContent() {
               {t('more_dreams.experiences_overline')}
             </span>
             <h2 className="mt-3 font-primary text-[28px] italic text-green-dark md:text-[36px] lg:text-[42px]">
-              {t('more_dreams.experiences_title')}
+              {selectedOnly
+                ? t('selected_filter.experiences_title')
+                : t('more_dreams.experiences_title')}
             </h2>
           </div>
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { languageHeader } from '@/lib/proxy-language';
+import { clientPlatformHeader } from '@/lib/client-platform';
 
 const API_BASE_URL = process.env.API_BASE_URL || 'http://localhost:8000';
 
@@ -28,6 +29,7 @@ export async function POST(request: NextRequest, context: { params: Promise<unkn
         method: 'POST',
         headers: {
           Authorization: `Bearer ${accessToken}`,
+          ...clientPlatformHeader(),
           'Content-Type': 'application/json',
           ...languageHeader(request),
         },

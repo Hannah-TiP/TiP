@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
+import { clientPlatformHeader } from '@/lib/client-platform';
 
 const API_BASE_URL = process.env.API_BASE_URL || 'http://localhost:8000';
 
@@ -16,6 +17,7 @@ export async function GET() {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${accessToken}`,
+        ...clientPlatformHeader(),
         'Content-Type': 'application/json',
       },
     });

@@ -3,18 +3,25 @@
 import { useEffect, useState } from 'react';
 import ActivityCard from '@/components/ActivityCard';
 import HotelCard from '@/components/HotelCard';
+import SelectedRow from '@/components/home/SelectedRow';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { apiClient } from '@/lib/api-client';
 import type { Activity } from '@/types/activity';
 import type { Hotel } from '@/types/hotel';
 
-// One row of cards per list on desktop (4-col grid).
-const SELECTED_PER_LIST = 4;
+// Fetch every selected item (SMA-1085) — the backend returns them in the
+// admin-chosen order and the row scrolls. 50 is the hotels endpoint's per_page
+// cap (activities allow 100); admins select far fewer than that.
+const SELECTED_PER_LIST = 50;
+
+export const SELECTED_HOTELS_HREF = '/dream-hotels?selected=true';
+export const SELECTED_ACTIVITIES_HREF = '/more-dreams?selected=true';
 
 /**
  * Home "Selected" section (SMA-975): the admin-selected hotels and activities
- * (`?selected=true`). Renders nothing until loaded, and nothing at all when
- * both lists are empty.
+ * (`?selected=true`), one scrolling row each (SMA-1085) with a "View all" link to
+ * the Selected-filtered list page. Renders nothing until loaded, a row only when
+ * it has items, and nothing at all when both lists are empty.
  */
 export default function HomeSelectedSection() {
   const { t, lang } = useLanguage();
@@ -61,31 +68,23 @@ export default function HomeSelectedSection() {
           </h2>
         </div>
 
-        {hotels.length > 0 && (
-          <div className="mt-12" data-testid="home-selected-hotels">
-            <h3 className="mb-6 text-[11px] font-semibold uppercase tracking-[4px] text-green-dark">
-              {t('home.selected_hotels')}
-            </h3>
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {hotels.map((hotel) => (
-                <HotelCard key={hotel.id} hotel={hotel} />
-              ))}
-            </div>
-          </div>
-        )}
+        <SelectedRow
+          title={t('home.selected_hotels')}
+          items={hotels}
+          getKey={(hotel) => hotel.id}
+          renderItem={(hotel) => <HotelCard hotel={hotel} />}
+          viewAllHref={SELECTED_HOTELS_HREF}
+          testId="home-selected-hotels"
+        />
 
-        {activities.length > 0 && (
-          <div className="mt-12" data-testid="home-selected-activities">
-            <h3 className="mb-6 text-[11px] font-semibold uppercase tracking-[4px] text-green-dark">
-              {t('home.selected_activities')}
-            </h3>
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {activities.map((activity) => (
-                <ActivityCard key={activity.id} activity={activity} />
-              ))}
-            </div>
-          </div>
-        )}
+        <SelectedRow
+          title={t('home.selected_activities')}
+          items={activities}
+          getKey={(activity) => activity.id}
+          renderItem={(activity) => <ActivityCard activity={activity} />}
+          viewAllHref={SELECTED_ACTIVITIES_HREF}
+          testId="home-selected-activities"
+        />
       </div>
     </section>
   );

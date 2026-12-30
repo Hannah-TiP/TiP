@@ -23,9 +23,12 @@ vi.stubGlobal(
   },
 );
 
+// Mutable so the `?selected=true` tests (SMA-1085) can set the URL query.
+const navState = vi.hoisted(() => ({ search: '', replace: vi.fn() }));
+
 vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(navState.search),
+  useRouter: () => ({ push: vi.fn(), replace: navState.replace, back: vi.fn() }),
 }));
 
 vi.mock('next/image', () => ({
@@ -215,5 +218,39 @@ describe('DreamHotelsPage — active language drives the hotels fetch (SMA-116)'
       expect(vi.mocked(apiClient.getHotels).mock.calls.length).toBeGreaterThan(0),
     );
     expect(vi.mocked(apiClient.getHotels).mock.calls[0][0]?.language).toBe('en');
+  });
+});
+
+describe('DreamHotelsPage — ?selected=true (SMA-1085)', () => {
+  afterEach(() => {
+    navState.search = '';
+  });
+
+  it('fetches only selected hotels and shows a clearable Selected chip', async () => {
+    navState.search = 'selected=true';
+    vi.mocked(apiClient.getHotels).mockResolvedValue(page([hotel(2), hotel(1)]));
+
+    render(<DreamHotelsPage />);
+
+    await screen.findByText('Hotel 2');
+    expect(vi.mocked(apiClient.getHotels).mock.calls[0][0]).toMatchObject({ selected: true });
+    // API (admin-chosen) order is kept.
+    const names = screen.getAllByText(/^Hotel \d$/).map((el) => el.textContent);
+    expect(names).toEqual(['Hotel 2', 'Hotel 1']);
+    expect(screen.getByRole('heading', { level: 2, name: 'Selected Hotels' })).toBeTruthy();
+    expect(screen.getByTestId('selected-filter-chip').textContent).toContain('Selected by TiP');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Selected filter' }));
+    expect(navState.replace).toHaveBeenCalledWith('/', { scroll: false });
+  });
+
+  it('does not send selected without the query param', async () => {
+    vi.mocked(apiClient.getHotels).mockResolvedValue(page([hotel(1)]));
+
+    render(<DreamHotelsPage />);
+
+    await screen.findByText('Hotel 1');
+    expect(vi.mocked(apiClient.getHotels).mock.calls[0][0]?.selected).toBeUndefined();
+    expect(screen.queryByTestId('selected-filter-chip')).toBeNull();
   });
 });

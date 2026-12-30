@@ -68,6 +68,8 @@ describe('POST /api/ai-chat/trips/[trip_id]/messages/stream (SMA-970)', () => {
     expect(init.method).toBe('POST');
     expect(init.headers.Authorization).toBe('Bearer test-token');
     expect(init.headers.Language).toBe('kr');
+    // SMA-1084: the backend records which client sent the message.
+    expect(init.headers['X-Client-Platform']).toBe('web');
     expect(JSON.parse(init.body)).toMatchObject({
       content: 'Paris',
       message_type: 'text',
