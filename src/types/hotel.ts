@@ -75,6 +75,9 @@ export interface HotelSeo {
   og_image?: Image | null;
 }
 
+/** `GET /hotels?sort=` (SMA-1100); absent = the recommended order. */
+export type HotelSort = 'name_asc' | 'name_desc' | 'most_reviews' | 'reviewed_first';
+
 export interface Hotel {
   id: number;
   city_id?: number | null;

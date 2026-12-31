@@ -275,3 +275,30 @@ describe('DreamHotelsPage — ?selected=true (SMA-1085)', () => {
     expect(screen.queryByTestId('selected-filter-chip')).toBeNull();
   });
 });
+
+describe('DreamHotelsPage — sort (SMA-1100)', () => {
+  it('starts recommended, then reloads page 1 in the chosen order', async () => {
+    vi.mocked(apiClient.getHotels).mockResolvedValue(page([hotel(1)]));
+    render(<DreamHotelsPage />);
+    await waitFor(() => expect(screen.getByText('Hotel 1')).toBeTruthy());
+    expect(vi.mocked(apiClient.getHotels).mock.calls[0][0]?.sort).toBeUndefined();
+
+    vi.mocked(apiClient.getHotels).mockResolvedValue(page([hotel(2)]));
+    fireEvent.click(screen.getByTestId('hotel-sort'));
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Recommended',
+      'A–Z',
+      'Z–A',
+      'Most reviews',
+      'Reviewed first',
+    ]);
+    fireEvent.click(screen.getByRole('option', { name: 'Most reviews' }));
+
+    await waitFor(() => expect(screen.getByText('Hotel 2')).toBeTruthy());
+    expect(screen.queryByText('Hotel 1')).toBeNull();
+    const last = vi.mocked(apiClient.getHotels).mock.calls.at(-1)?.[0];
+    expect(last).toMatchObject({ sort: 'most_reviews', page: 1 });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.getByTestId('hotel-sort').textContent).toContain('Most reviews');
+  });
+});

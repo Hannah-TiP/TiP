@@ -17,7 +17,7 @@ import { useLanguage, type TranslationKeys } from '@/contexts/LanguageContext';
 import { useInfiniteList } from '@/lib/use-infinite-list';
 import { shouldShowDreamHotelsMap } from '@/lib/dream-hotels-map';
 import { getLocalizedText } from '@/types/common';
-import { getHotelImages, type Hotel } from '@/types/hotel';
+import { getHotelImages, type Hotel, type HotelSort } from '@/types/hotel';
 import type { DestinationSuggestion } from '@/types/destination';
 import type { ReviewAggregate } from '@/types/review';
 
@@ -32,15 +32,24 @@ const partners = [
   'ROSEWOOD',
 ];
 
-const STAR_RATING_OPTIONS = [
-  { value: '', label: 'All types' },
-  { value: '5', label: '5 Star' },
-  { value: '4', label: '4 Star' },
+const STAR_RATING_OPTIONS: { value: string; labelKey: TranslationKeys }[] = [
+  { value: '', labelKey: 'dream_hotels.all_types' },
+  { value: '5', labelKey: 'dream_hotels.type_5_star' },
+  { value: '4', labelKey: 'dream_hotels.type_4_star' },
 ];
 
 // SMA-1096: the Type option for admin-selected hotels. Its state is the URL's
 // `?selected=true`, not the star rating.
 const SELECTED_TYPE = 'selected';
+
+// SMA-1100: '' is the backend's default order (Selected hotels first).
+const SORT_OPTIONS: { value: '' | HotelSort; labelKey: TranslationKeys }[] = [
+  { value: '', labelKey: 'dream_hotels.sort_recommended' },
+  { value: 'name_asc', labelKey: 'dream_hotels.sort_name_asc' },
+  { value: 'name_desc', labelKey: 'dream_hotels.sort_name_desc' },
+  { value: 'most_reviews', labelKey: 'dream_hotels.sort_most_reviews' },
+  { value: 'reviewed_first', labelKey: 'dream_hotels.sort_reviewed_first' },
+];
 
 // Infinite-scroll page size (matches the backend hotels per_page cap).
 const HOTELS_PER_PAGE = 50;
@@ -57,7 +66,7 @@ function destinationTypeLabelKey(type: string): TranslationKeys {
   }
 }
 
-type DropdownType = 'type' | null;
+type DropdownType = 'type' | 'sort' | null;
 
 function DreamHotelsContent() {
   const { t, lang } = useLanguage();
@@ -71,10 +80,14 @@ function DreamHotelsContent() {
   // Filter state
   const [selectedStarRating, setSelectedStarRating] = useState('');
   const typeOptions = [
-    ...STAR_RATING_OPTIONS,
+    ...STAR_RATING_OPTIONS.map(({ value, labelKey }) => ({ value, label: t(labelKey) })),
     { value: SELECTED_TYPE, label: t('dream_hotels.type_selected') },
   ];
   const activeType = selectedOnly ? SELECTED_TYPE : selectedStarRating;
+
+  const [sort, setSort] = useState<'' | HotelSort>('');
+  const sortLabelKey =
+    SORT_OPTIONS.find((o) => o.value === sort)?.labelKey ?? 'dream_hotels.sort_recommended';
 
   // Unified destination search
   const [destinationSearch, setDestinationSearch] = useState('');
@@ -149,6 +162,7 @@ function DreamHotelsContent() {
         star_rating: selectedStarRating || undefined,
         q: trimmedSearch,
         selected: selectedOnly || undefined,
+        sort: sort || undefined,
         page,
         per_page: HOTELS_PER_PAGE,
       }),
@@ -156,6 +170,7 @@ function DreamHotelsContent() {
       lang,
       isPreview,
       selectedOnly,
+      sort,
       destinationFilter.country_id,
       destinationFilter.region_id,
       destinationFilter.city_id,
@@ -174,6 +189,7 @@ function DreamHotelsContent() {
     lang,
     isPreview,
     selectedOnly,
+    sort,
     destinationFilter.country_id,
     destinationFilter.region_id,
     destinationFilter.city_id,
@@ -241,7 +257,7 @@ function DreamHotelsContent() {
   const hasActiveFilters =
     selectedOnly || selectedDestination || selectedStarRating || hotelSearch.trim();
 
-  const clearFilters = useCallback(() => {
+  const clearFilters = () => {
     setSelectedDestination(null);
     setDestinationSearch('');
     setSelectedStarRating('');
@@ -250,7 +266,7 @@ function DreamHotelsContent() {
     setIsSearchFocused(false);
     setIsDestinationFocused(false);
     if (selectedOnly) clearSelected();
-  }, [selectedOnly, clearSelected]);
+  };
 
   const handleSelectDestination = useCallback(
     (dest: DestinationSuggestion) => {
@@ -547,6 +563,50 @@ function DreamHotelsContent() {
                       }`}
                     >
                       {option.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Sort (SMA-1100). Not a filter: clearing the filters keeps it. */}
+            <div className="relative flex-1">
+              <button
+                onClick={() => setOpenDropdown(openDropdown === 'sort' ? null : 'sort')}
+                aria-haspopup="listbox"
+                aria-expanded={openDropdown === 'sort'}
+                data-testid="hotel-sort"
+                className={`w-full rounded-lg border bg-white px-5 py-4 text-left transition-colors ${
+                  openDropdown === 'sort'
+                    ? 'border-gold'
+                    : 'border-gray-border hover:border-gray-400'
+                }`}
+              >
+                <p className="text-[10px] font-medium uppercase tracking-wider text-gray-400">
+                  {t('dream_hotels.sort_label')}
+                </p>
+                <p className="text-[14px] font-medium text-green-dark">{t(sortLabelKey)}</p>
+              </button>
+              {openDropdown === 'sort' && (
+                <div
+                  role="listbox"
+                  aria-label={t('dream_hotels.sort_label')}
+                  className="absolute left-0 top-full z-50 mt-2 w-full rounded-xl bg-white p-2 shadow-xl"
+                >
+                  {SORT_OPTIONS.map((option) => (
+                    <button
+                      key={option.value}
+                      role="option"
+                      aria-selected={sort === option.value}
+                      onClick={() => {
+                        setSort(option.value);
+                        setOpenDropdown(null);
+                      }}
+                      className={`flex w-full items-center rounded-lg px-3 py-2.5 text-left text-[14px] transition-colors hover:bg-gray-50 ${
+                        sort === option.value ? 'font-semibold text-gold' : 'text-green-dark'
+                      }`}
+                    >
+                      {t(option.labelKey)}
                     </button>
                   ))}
                 </div>

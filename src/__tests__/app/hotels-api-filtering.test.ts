@@ -100,6 +100,17 @@ describe('GET /api/hotels (server-side filtering)', () => {
     expect(calledUrl).toContain('selected=true');
   });
 
+  it('forwards the sort to backend (SMA-1100)', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ data: [] }),
+    });
+
+    await GET(new NextRequest('http://localhost:3000/api/hotels?sort=most_reviews'));
+
+    expect(mockFetch.mock.calls[0][0] as string).toContain('sort=most_reviews');
+  });
+
   it('drops a non-boolean selected value (SMA-975)', async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,
