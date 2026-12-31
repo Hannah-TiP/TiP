@@ -96,6 +96,17 @@ test.describe('/more-dreams — pagination + server-side city filter (SMA-73)', 
 
     await page.route('**/api/activities**', async (route: Route) => {
       const url = new URL(route.request().url());
+      // These tests exercise the experiences grid; no packages (SMA-1097).
+      if (url.searchParams.get('kind') === 'package') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(
+            envelope([], { total: 0, per_page: 12, current_page: 1, has_more: false }),
+          ),
+        });
+        return;
+      }
       const pageParam = Number(url.searchParams.get('page') ?? '1');
       if (pageParam === 1) {
         await route.fulfill({
@@ -159,7 +170,7 @@ test.describe('/more-dreams — pagination + server-side city filter (SMA-73)', 
     });
 
     await gotoPage(page, '/more-dreams');
-    await expect(page.getByRole('heading', { name: /Activities & Experiences/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Private Experiences' })).toBeVisible();
 
     // Page 1 of each grid.
     await expect(page.getByText('Activity 1')).toBeVisible();
@@ -201,6 +212,17 @@ test.describe('/more-dreams — pagination + server-side city filter (SMA-73)', 
 
     await page.route('**/api/activities**', async (route: Route) => {
       const url = new URL(route.request().url());
+      // These tests exercise the experiences grid; no packages (SMA-1097).
+      if (url.searchParams.get('kind') === 'package') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(
+            envelope([], { total: 0, per_page: 12, current_page: 1, has_more: false }),
+          ),
+        });
+        return;
+      }
       activityCityIds.push(url.searchParams.get('city_id'));
       await route.fulfill({
         status: 200,
@@ -242,6 +264,8 @@ test.describe('/more-dreams — pagination + server-side city filter (SMA-73)', 
 
     // The activities grid re-fetched page 1 with city_id=10.
     await expect.poll(() => activityCityIds.includes('10')).toBe(true);
-    await expect(page.getByText(/Showing 1 activities and 1 restaurants in Paris/i)).toBeVisible();
+    await expect(
+      page.getByText(/Showing 1 packages and experiences, and 1 restaurants in Paris/i),
+    ).toBeVisible();
   });
 });

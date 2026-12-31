@@ -49,7 +49,9 @@ test.describe('Centralized header — variants & active state', () => {
     // case-insensitive substring name match would otherwise count too —
     // scope to the header to assert the centralized nav, not the footer).
     await expect(header.getByRole('link', { name: 'DREAM HOTELS', exact: true })).toHaveCount(1);
-    await expect(header.getByRole('link', { name: 'MORE DREAMS', exact: true })).toHaveCount(1);
+    await expect(header.getByRole('link', { name: 'PRIVATE PACKAGES', exact: true })).toHaveCount(
+      1,
+    );
     // no SubNav on a marketing page
     await expect(page.getByRole('link', { name: 'Upcoming Travels' })).toHaveCount(0);
   });

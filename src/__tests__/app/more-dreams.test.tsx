@@ -145,97 +145,75 @@ const paris: City = {
   schema_version: 1,
 };
 
-describe('MoreDreamsPage — Activities + Restaurants only (no Signature Journeys)', () => {
+/** Serve each kind its own list, as the backend does. */
+function serveActivities(packages: Activity[], experiences: Activity[]) {
+  vi.mocked(apiClient.getActivities).mockImplementation((params) =>
+    Promise.resolve(page(params?.kind === 'package' ? packages : experiences)),
+  );
+}
+
+describe('MoreDreamsPage — Private Packages, Private Experiences, Restaurants (SMA-1097)', () => {
   it('renders the Activities & Experiences + Curated Restaurants titles', async () => {
-    vi.mocked(apiClient.getActivities).mockResolvedValue(page([localExperience]));
+    serveActivities([], [localExperience]);
     vi.mocked(apiClient.getRestaurants).mockResolvedValue(page([restaurant]));
     vi.mocked(apiClient.getExperienceDestinations).mockResolvedValue([paris]);
 
     render(<MoreDreamsPage />);
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: /Activities & Experiences/i }),
+      await screen.findByRole('heading', { level: 2, name: 'Private Experiences' }),
     ).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: /Curated Restaurants/i })).toBeTruthy();
   });
 
   it('never renders a Signature Journeys section on More Dreams', async () => {
-    vi.mocked(apiClient.getActivities).mockResolvedValue(page([localExperience]));
+    serveActivities([], [localExperience]);
     vi.mocked(apiClient.getRestaurants).mockResolvedValue(page([restaurant]));
     vi.mocked(apiClient.getExperienceDestinations).mockResolvedValue([paris]);
 
     const { container } = render(<MoreDreamsPage />);
 
-    await screen.findByRole('heading', { level: 2, name: /Activities & Experiences/i });
+    await screen.findByRole('heading', { level: 2, name: 'Private Experiences' });
 
     expect(screen.queryByRole('heading', { level: 2, name: /^Signature Journeys$/i })).toBeNull();
     expect(container.querySelector('[data-testid="section-signature-journeys"]')).toBeNull();
   });
 
-  it('calls getActivities exactly once with kind=local_experience (no package fetch)', async () => {
-    vi.mocked(apiClient.getActivities).mockResolvedValue(page([localExperience]));
-    vi.mocked(apiClient.getRestaurants).mockResolvedValue(page([]));
+  it('lists packages first, then experiences, then restaurants', async () => {
+    serveActivities([signatureJourney], [localExperience]);
+    vi.mocked(apiClient.getRestaurants).mockResolvedValue(page([restaurant]));
     vi.mocked(apiClient.getExperienceDestinations).mockResolvedValue([paris]);
 
     render(<MoreDreamsPage />);
 
-    await waitFor(() => {
-      expect(vi.mocked(apiClient.getActivities).mock.calls.length).toBe(1);
-    });
-
-    const calls = vi.mocked(apiClient.getActivities).mock.calls;
-    expect(calls[0]?.[0]?.kind).toBe('local_experience');
-    // No call ever requests kind=package from More Dreams.
-    expect(calls.some((c) => c[0]?.kind === 'package')).toBe(false);
+    await screen.findByText('The Ritz-Carlton Yacht');
+    await screen.findByText('Paris Private Boat Tour');
+    await screen.findByText('Noma');
+    expect(
+      screen
+        .getAllByRole('heading', { level: 2 })
+        .slice(0, 3)
+        .map((h) => h.textContent),
+    ).toEqual(['Private Packages', 'Private Experiences', 'Curated Restaurants']);
+    // A package is tagged as one, whatever its category.
+    expect(screen.getAllByTestId('activity-pill-standard').map((p) => p.textContent)).toEqual([
+      'PRIVATE PACKAGE',
+      'SIGHTSEEING',
+    ]);
   });
 
   it('renders the standard (neutral) pill — never the gold signature pill', async () => {
-    vi.mocked(apiClient.getActivities).mockResolvedValue(page([localExperience]));
+    serveActivities([], [localExperience]);
     vi.mocked(apiClient.getRestaurants).mockResolvedValue(page([]));
     vi.mocked(apiClient.getExperienceDestinations).mockResolvedValue([paris]);
 
     render(<MoreDreamsPage />);
 
-    await screen.findByRole('heading', { level: 2, name: /Activities & Experiences/i });
+    await screen.findByRole('heading', { level: 2, name: 'Private Experiences' });
 
     const standardPill = screen.getByTestId('activity-pill-standard');
     expect(standardPill.className).toContain('bg-white/90');
     expect(standardPill.className).not.toContain('bg-gold');
-  });
-
-  it('defensively drops any package items that leak into the local_experience bucket', async () => {
-    // Backend is the source of truth, but assert the page never surfaces a
-    // package on More Dreams even if one leaks into the local_experience call.
-    vi.mocked(apiClient.getActivities).mockResolvedValue(page([localExperience, signatureJourney]));
-    vi.mocked(apiClient.getRestaurants).mockResolvedValue(page([]));
-    vi.mocked(apiClient.getExperienceDestinations).mockResolvedValue([paris]);
-
-    render(<MoreDreamsPage />);
-
-    await screen.findByRole('heading', { level: 2, name: /Activities & Experiences/i });
-
-    expect(screen.getByText('Paris Private Boat Tour')).toBeTruthy();
-    expect(screen.queryByText('The Ritz-Carlton Yacht')).toBeNull();
-  });
-
-  it('treats activities with missing kind as local_experience (defensive)', async () => {
-    const noKindActivity: Activity = {
-      ...localExperience,
-      id: 99,
-      slug: 'no-kind',
-      kind: null,
-      name: { en: 'No Kind Activity', kr: '' },
-    };
-    vi.mocked(apiClient.getActivities).mockResolvedValue(page([noKindActivity]));
-    vi.mocked(apiClient.getRestaurants).mockResolvedValue(page([]));
-    vi.mocked(apiClient.getExperienceDestinations).mockResolvedValue([paris]);
-
-    render(<MoreDreamsPage />);
-
-    expect(
-      await screen.findByRole('heading', { level: 2, name: /Activities & Experiences/i }),
-    ).toBeTruthy();
-    expect(screen.getByText('No Kind Activity')).toBeTruthy();
   });
 });
 
@@ -254,7 +232,7 @@ describe('MoreDreamsPage — destination options (SMA-247)', () => {
   };
 
   it('reads destinations from getExperienceDestinations, not the city catalog', async () => {
-    vi.mocked(apiClient.getActivities).mockResolvedValue(page([localExperience]));
+    serveActivities([], [localExperience]);
     vi.mocked(apiClient.getRestaurants).mockResolvedValue(page([]));
     vi.mocked(apiClient.getExperienceDestinations).mockResolvedValue([ushuaia]);
 
@@ -269,13 +247,13 @@ describe('MoreDreamsPage — destination options (SMA-247)', () => {
   });
 
   it('offers a far-catalog city in the destination dropdown', async () => {
-    vi.mocked(apiClient.getActivities).mockResolvedValue(page([localExperience]));
+    serveActivities([], [localExperience]);
     vi.mocked(apiClient.getRestaurants).mockResolvedValue(page([]));
     vi.mocked(apiClient.getExperienceDestinations).mockResolvedValue([ushuaia]);
 
     render(<MoreDreamsPage />);
 
-    await screen.findByRole('heading', { level: 2, name: /Activities & Experiences/i });
+    await screen.findByRole('heading', { level: 2, name: 'Private Experiences' });
 
     fireEvent.click(screen.getByRole('button', { name: /All Destinations/i }));
 
@@ -288,10 +266,11 @@ describe('MoreDreamsPage — ?selected=true (SMA-1085)', () => {
     navState.search = '';
   });
 
-  it('fetches only selected local experiences, hides restaurants, and shows a clearable chip', async () => {
+  it('fetches only selected packages and experiences, hides restaurants, and shows a clearable chip', async () => {
     navState.search = 'selected=true';
-    vi.mocked(apiClient.getActivities).mockResolvedValue(
-      page([{ ...localExperience, is_selected: true }]),
+    serveActivities(
+      [{ ...signatureJourney, is_selected: true }],
+      [{ ...localExperience, is_selected: true }],
     );
     vi.mocked(apiClient.getRestaurants).mockResolvedValue(page([restaurant]));
     vi.mocked(apiClient.getExperienceDestinations).mockResolvedValue([paris]);
@@ -299,12 +278,14 @@ describe('MoreDreamsPage — ?selected=true (SMA-1085)', () => {
     render(<MoreDreamsPage />);
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: 'Selected Experiences' }),
+      await screen.findByRole('heading', { level: 2, name: 'Selected Private Experiences' }),
     ).toBeTruthy();
-    expect(vi.mocked(apiClient.getActivities).mock.calls[0][0]).toMatchObject({
-      selected: true,
-      kind: 'local_experience',
-    });
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Selected Private Packages' }),
+    ).toBeTruthy();
+    expect(
+      vi.mocked(apiClient.getActivities).mock.calls.every(([params]) => params?.selected === true),
+    ).toBe(true);
     // Restaurants have no Selected flag — not fetched, section hidden.
     expect(apiClient.getRestaurants).not.toHaveBeenCalled();
     expect(screen.queryByTestId('section-restaurants')).toBeNull();
@@ -314,13 +295,13 @@ describe('MoreDreamsPage — ?selected=true (SMA-1085)', () => {
   });
 
   it('does not send selected without the query param', async () => {
-    vi.mocked(apiClient.getActivities).mockResolvedValue(page([localExperience]));
+    serveActivities([], [localExperience]);
     vi.mocked(apiClient.getRestaurants).mockResolvedValue(page([restaurant]));
     vi.mocked(apiClient.getExperienceDestinations).mockResolvedValue([paris]);
 
     render(<MoreDreamsPage />);
 
-    await screen.findByRole('heading', { level: 2, name: /Activities & Experiences/i });
+    await screen.findByRole('heading', { level: 2, name: 'Private Experiences' });
     expect(vi.mocked(apiClient.getActivities).mock.calls[0][0]?.selected).toBeUndefined();
     expect(screen.queryByTestId('selected-filter-chip')).toBeNull();
   });

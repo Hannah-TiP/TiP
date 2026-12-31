@@ -15,7 +15,7 @@ vi.mock('next-auth/react', () => ({
 
 const I18N: Record<string, string> = {
   'nav.dream_hotels': 'DREAM HOTELS',
-  'nav.more_dreams': 'MORE DREAMS',
+  'nav.more_dreams': 'PRIVATE PACKAGES',
   'nav.signature_journeys': 'SIGNATURE JOURNEYS',
   'nav.concierge': 'CONCIERGE',
   'nav.magazine': 'MAGAZINE',
@@ -95,7 +95,7 @@ describe('Header — desktop auth controls render exactly once', () => {
     render(<Header />);
     const nav = within(desktopNav());
     expect(nav.getAllByText('DREAM HOTELS')).toHaveLength(1);
-    expect(nav.getAllByText('MORE DREAMS')).toHaveLength(1);
+    expect(nav.getAllByText('PRIVATE PACKAGES')).toHaveLength(1);
     expect(nav.getAllByText('SIGNATURE JOURNEYS')).toHaveLength(1);
     expect(nav.getAllByText('CONCIERGE')).toHaveLength(1);
     expect(nav.getAllByText('MAGAZINE')).toHaveLength(1);
@@ -112,7 +112,7 @@ describe('Header — desktop auth controls render exactly once', () => {
     ).map((a) => a.textContent);
     expect(labels).toEqual([
       'DREAM HOTELS',
-      'MORE DREAMS',
+      'PRIVATE PACKAGES',
       'SIGNATURE JOURNEYS',
       'CONCIERGE',
       'MAGAZINE',
@@ -146,7 +146,7 @@ describe('Header — Signature Journeys active state', () => {
     expect(link.className).toContain('text-white');
     expect(link.className).toContain('font-semibold');
     // sibling nav items are not in their active state
-    expect(desktop.getByText('MORE DREAMS').className).toContain('text-white/70');
+    expect(desktop.getByText('PRIVATE PACKAGES').className).toContain('text-white/70');
   });
 });
 

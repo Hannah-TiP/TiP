@@ -450,6 +450,14 @@ class ApiClient {
     return response.data;
   }
 
+  async getSignatureJourneyById(id: number, language?: string): Promise<SignatureJourney> {
+    const query = language ? `?language=${language}` : '';
+    const response = await this.request<{ data: SignatureJourney }>(
+      `/signature-journeys/by-id/${id}${query}`,
+    );
+    return response.data;
+  }
+
   async getSignatureJourneyBySlug(slug: string, language?: string): Promise<SignatureJourney> {
     const query = language ? `?language=${language}` : '';
     const response = await this.request<{ data: SignatureJourney }>(

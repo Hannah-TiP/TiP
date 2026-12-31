@@ -32,7 +32,7 @@ test.describe('Mobile navigation drawer', () => {
     await expect(drawer).toHaveClass(/translate-x-0/);
     for (const label of [
       'DREAM HOTELS',
-      'MORE DREAMS',
+      'PRIVATE PACKAGES',
       'SIGNATURE JOURNEYS',
       'CONCIERGE',
       'MAGAZINE',

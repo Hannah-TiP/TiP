@@ -2,22 +2,9 @@ import { test, expect, type Route } from '@playwright/test';
 import { gotoPage } from './support/navigation';
 
 /**
- * Smoke-tests the /more-dreams page after Signature Journeys was promoted to
- * its own top-level /signature-journeys tab (task RfR_dnQU).
- *
- * More Dreams must now show ONLY:
- *   - Activities & Experiences (kind=local_experience)
- *   - Curated Restaurants
- * and must NOT render a Signature Journeys section nor request kind=package.
- *
- * Strategy: intercept /api/activities and respond by ?kind=. If the page ever
- * regresses and requests kind=package, we fail it explicitly.
- *
- * The 4 known packages (kind=package in production):
- *   - The Ritz-Carlton Yacht
- *   - Four Seasons Yachts
- *   - Amangati (Aman Cruise)
- *   - 2026 Four Seasons Private Jet Golf Tour
+ * Private Packages (/more-dreams, SMA-1097): packages first, then private
+ * experiences. Signature Journeys keeps its own /signature-journeys tab.
+ * /api/activities is stubbed by ?kind=.
  */
 
 const PACKAGES = [
@@ -67,17 +54,12 @@ function envelope<T>(items: T[]) {
   };
 }
 
-test.describe('/more-dreams — Activities + Restaurants only (no Signature Journeys)', () => {
-  let packageRequested = false;
-
+test.describe('/more-dreams — packages first, then experiences', () => {
   test.beforeEach(async ({ page }) => {
-    packageRequested = false;
     await page.route('**/api/activities**', async (route: Route) => {
       const url = new URL(route.request().url());
       const kind = url.searchParams.get('kind');
       if (kind === 'package') {
-        // If More Dreams ever requests packages again this flag fails the test.
-        packageRequested = true;
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -122,39 +104,20 @@ test.describe('/more-dreams — Activities + Restaurants only (no Signature Jour
     });
   });
 
-  test('renders Activities & Experiences but NOT a Signature Journeys section', async ({
-    page,
-  }) => {
+  test('lists every package above the private experiences', async ({ page }) => {
     await gotoPage(page, '/more-dreams');
 
-    await expect(
-      page.getByRole('heading', { level: 2, name: /Activities & Experiences/i }),
-    ).toBeVisible();
-
-    const standardCards = page.locator('[data-testid="activity-card-standard"]');
-    await expect(standardCards.first()).toBeVisible();
-    expect(await standardCards.count()).toBeGreaterThan(0);
-
-    // No Signature Journeys section or heading. (The old ActivityCard
-    // 'signature' variant testids were removed with the variant in SMA-209.)
-    await expect(page.locator('[data-testid="section-signature-journeys"]')).toHaveCount(0);
+    const packages = page.getByTestId('section-packages');
+    const experiences = page.getByTestId('section-activities');
+    await expect(packages.getByRole('heading', { name: 'Private Packages' })).toBeVisible();
+    await expect(experiences.getByRole('heading', { name: 'Private Experiences' })).toBeVisible();
+    await expect(packages.getByTestId('activity-card-standard')).toHaveCount(PACKAGES.length);
+    await expect(experiences.getByTestId('activity-card-standard')).toHaveCount(
+      LOCAL_EXPERIENCES.length,
+    );
+    expect((await packages.boundingBox())!.y).toBeLessThan((await experiences.boundingBox())!.y);
     await expect(
       page.getByRole('heading', { level: 2, name: /^Signature Journeys$/i }),
     ).toHaveCount(0);
-
-    // And the page never asked the API for kind=package.
-    expect(packageRequested).toBe(false);
-  });
-
-  test('none of the 4 known packages appear anywhere on More Dreams', async ({ page }) => {
-    await gotoPage(page, '/more-dreams');
-
-    await expect(
-      page.getByRole('heading', { level: 2, name: /Activities & Experiences/i }),
-    ).toBeVisible();
-
-    for (const pkg of PACKAGES) {
-      await expect(page.getByText(pkg.name, { exact: true })).toHaveCount(0);
-    }
   });
 });

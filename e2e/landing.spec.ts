@@ -11,7 +11,7 @@ test.describe('Landing page', () => {
       page.getByRole('link', { name: 'DREAM HOTELS', exact: true }).first(),
     ).toBeVisible();
     await expect(
-      page.getByRole('link', { name: 'MORE DREAMS', exact: true }).first(),
+      page.getByRole('link', { name: 'PRIVATE PACKAGES', exact: true }).first(),
     ).toBeVisible();
     await expect(page.getByRole('link', { name: 'ABOUT', exact: true }).first()).toBeVisible();
   });

@@ -360,7 +360,8 @@ describe('SignatureJourneysPage', () => {
     await waitFor(() => {
       expect(cityIdRequests()).toEqual([ushuaia.id]);
     });
-    expect(gridTitles()[0]).toContain('End of the World');
+    // The grid is empty while the filtered request is in flight.
+    await waitFor(() => expect(gridTitles()[0] ?? '').toContain('End of the World'));
   });
 
   it('does not fire a city_id refetch per keystroke', async () => {

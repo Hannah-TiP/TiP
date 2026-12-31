@@ -119,7 +119,7 @@ test.describe('Responsive public pages (375px)', () => {
     // client hydration — later than the default 5s assertion window under
     // waitUntil:'load'. Wait for the network to settle so hydration has run.
     await page.waitForLoadState('networkidle');
-    await expect(page.getByRole('heading', { name: 'More Dreams' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Private Packages', level: 1 })).toBeVisible({
       timeout: 15000,
     });
     await expectNoHorizontalScroll(page);

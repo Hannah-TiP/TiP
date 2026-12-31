@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import Footer from '@/components/Footer';
 import EntityReviews from '@/components/reviews/EntityReviews';
 import { apiClient } from '@/lib/api-client';
@@ -15,6 +15,7 @@ import { productInquiryHref } from '@/lib/concierge-links';
 export default function ActivityDetailPage() {
   const { t, lang } = useLanguage();
   const params = useParams();
+  const router = useRouter();
   const activitySlug = params.id as string;
 
   const [activity, setActivity] = useState<Activity | null>(null);
@@ -22,15 +23,31 @@ export default function ActivityDetailPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // A language switch or leaving the page drops the request already in flight.
+    let cancelled = false;
     async function loadActivity() {
       try {
         setIsLoading(true);
         const data = await apiClient.getActivityBySlug(activitySlug, lang);
+        // SMA-1097: a package linked to a Signature Journey is the same product —
+        // open the journey's page. If it isn't available, show the package itself.
+        if (data.signature_journey_id) {
+          const journey = await apiClient
+            .getSignatureJourneyById(data.signature_journey_id, lang)
+            .catch(() => null);
+          if (cancelled) return;
+          if (journey?.status === 'published') {
+            router.replace(`/signature-journeys/${journey.slug}`);
+            return;
+          }
+        }
+        if (cancelled) return;
         setActivity(data);
+        setIsLoading(false);
       } catch (err) {
+        if (cancelled) return;
         console.error('Failed to load activity:', err);
         setError(t('detail.error_activity_not_found'));
-      } finally {
         setIsLoading(false);
       }
     }
@@ -38,7 +55,10 @@ export default function ActivityDetailPage() {
     if (activitySlug) {
       loadActivity();
     }
-  }, [activitySlug, lang, t]);
+    return () => {
+      cancelled = true;
+    };
+  }, [activitySlug, lang, t, router]);
 
   if (isLoading) {
     return (
@@ -71,7 +91,12 @@ export default function ActivityDetailPage() {
     );
   }
 
-  const badge = activity.category ? activity.category.toUpperCase() : t('detail.activity_badge');
+  const badge =
+    activity.kind === 'package'
+      ? t('more_dreams.package_badge')
+      : activity.category
+        ? activity.category.toUpperCase()
+        : t('detail.activity_badge');
   const heroImage = getImageUrl(activity.images?.[0]);
   const name = getLocalizedText(activity.name);
   const description = activity.description ? getLocalizedText(activity.description) : null;
