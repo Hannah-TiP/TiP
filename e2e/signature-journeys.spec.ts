@@ -199,7 +199,7 @@ test.describe('/signature-journeys', () => {
     const header = page.locator('header').first();
     for (const label of [
       'DREAM HOTELS',
-      'MORE DREAMS',
+      'PRIVATE PACKAGES',
       'SIGNATURE JOURNEYS',
       'ABOUT',
       'CONCIERGE',
