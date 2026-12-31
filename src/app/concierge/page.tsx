@@ -27,6 +27,7 @@ import type {
   PendingMessage,
   AIChatWidgetResponse,
   ChatAttachment,
+  ProductInquiryRef,
 } from '@/types/ai-chat';
 import { uploadChatAttachment } from '@/lib/chat-attachment-upload';
 import { ConciergeStreamError, sendConciergeMessage } from '@/lib/concierge-stream';
@@ -43,7 +44,7 @@ import {
   sortedMessages,
   type ChatMessageStore,
 } from '@/lib/chat-message-store';
-import { isNewChatRequest, NEW_CHAT_PARAM } from '@/lib/concierge-links';
+import { isNewChatRequest, NEW_CHAT_PARAM, parseProductInquiry } from '@/lib/concierge-links';
 
 // SMA-970: progress line shown while a slow step of the turn runs.
 const STREAM_STAGE_KEYS: Record<AIChatStreamStage, TranslationKeys> = {
@@ -277,7 +278,7 @@ function ConciergeContent() {
     ]);
   }
 
-  async function handleNewChat() {
+  async function handleNewChat(): Promise<AIChatSessionMetadata | null> {
     try {
       setError(null);
       const { session: createdSession } = await createTripChatSession(undefined, lang);
@@ -288,9 +289,11 @@ function ConciergeContent() {
       setRawSessions(refreshed);
       await hydrateTripDetail(createdSession.trip_id);
       await selectSession(createdSession.id, refreshed);
+      return createdSession;
     } catch (err) {
       console.error('[Concierge] Failed to create new chat:', err);
       setError(t('chat.new_chat_error'));
+      return null;
     }
   }
 
@@ -346,14 +349,19 @@ function ConciergeContent() {
           }
         }
 
+        const productInquiry = parseProductInquiry(searchParams);
+
         // A "start a conversation" CTA (SMA-788) — never resume the last
         // thread. Create + select (which stores the active-session id) BEFORE
         // stripping the flag, so nothing can resume the old chat in between
         // (the app's SMA-787 regression); stripping keeps a refresh from
         // opening yet another new chat.
         if (isNewChatRequest(searchParams.get(NEW_CHAT_PARAM))) {
-          await handleNewChat();
-          if (!cancelled) router.replace('/concierge', { scroll: false });
+          const created = await handleNewChat();
+          if (cancelled) return;
+          // Keep the query when creating failed, so a refresh retries it.
+          if (created || !productInquiry) router.replace('/concierge', { scroll: false });
+          if (created && productInquiry) await sendProductInquiry(created, productInquiry);
           return;
         }
 
@@ -369,6 +377,9 @@ function ConciergeContent() {
             if (!cancelled && actionParam === 'submit') {
               router.replace(`/concierge?trip_id=${tripId}`, { scroll: false });
               await handleSendMessage(t('chat.submit_trip_message'), existingForTrip.session);
+            } else if (!cancelled && productInquiry) {
+              router.replace(`/concierge?trip_id=${tripId}`, { scroll: false });
+              await sendProductInquiry(existingForTrip.session, productInquiry);
             }
             return;
           }
@@ -387,6 +398,9 @@ function ConciergeContent() {
             if (!cancelled && actionParam === 'submit') {
               router.replace(`/concierge?trip_id=${tripId}`, { scroll: false });
               await handleSendMessage(t('chat.submit_trip_message'), createdSession);
+            } else if (!cancelled && productInquiry) {
+              router.replace(`/concierge?trip_id=${tripId}`, { scroll: false });
+              await sendProductInquiry(createdSession, productInquiry);
             }
             return;
           } catch (err) {
@@ -431,6 +445,7 @@ function ConciergeContent() {
     content: string,
     widgetResponse: AIChatWidgetResponse | null,
     attachment: ChatAttachment | null = null,
+    productInquiry: ProductInquiryRef | null = null,
   ): Promise<void> {
     if (!targetSession.trip_id) {
       console.error('[Concierge] Session has no trip_id; cannot send message');
@@ -440,12 +455,16 @@ function ConciergeContent() {
 
     const tripId = targetSession.trip_id;
 
-    setPendingMessage({
-      content: widgetResponse ? '' : content,
-      widget_response: widgetResponse,
-      attachment,
-      sent_at: new Date().toISOString(),
-    });
+    // A product inquiry's text is written by the backend, so there is nothing
+    // to show until the saved message arrives.
+    if (!productInquiry) {
+      setPendingMessage({
+        content: widgetResponse ? '' : content,
+        widget_response: widgetResponse,
+        attachment,
+        sent_at: new Date().toISOString(),
+      });
+    }
 
     setIsLoading(true);
     bumpStreamActivity();
@@ -467,6 +486,7 @@ function ConciergeContent() {
               message_type: 'text',
               widget_response: widgetResponse,
               include_draft: isPreview,
+              ...(productInquiry ? { product_inquiry: productInquiry } : {}),
             },
         lang,
         {
@@ -595,6 +615,13 @@ function ConciergeContent() {
     const targetSession = sessionOverride ?? activeSession?.session ?? null;
     if (!targetSession || !content.trim()) return;
     await sendChatMessage(targetSession, content, null);
+  }
+
+  // SMA-1094: arriving from a product page — tell the concierge which one.
+  async function sendProductInquiry(target: AIChatSessionMetadata, product: ProductInquiryRef) {
+    // Show the thread now; the reply streams into it.
+    setIsBootstrapping(false);
+    await sendChatMessage(target, '', null, null, product);
   }
 
   // SMA-647: upload (presign → S3 → finalize), then send as an attachment

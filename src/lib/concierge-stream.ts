@@ -119,6 +119,8 @@ export function findSavedUserMessage(
     if (message.role !== 'user' || message.id <= baselineId) continue;
     if (payload.attachment) {
       if (message.attachment?.file === payload.attachment.file) return message;
+    } else if (payload.product_inquiry) {
+      if (message.product_inquiry?.id === payload.product_inquiry.id) return message;
     } else if (payload.widget_response) {
       if (message.widget_response?.widget_id === payload.widget_response.widget_id) return message;
     } else if ((message.content ?? '').trim() === (payload.content ?? '').trim()) {
