@@ -13,31 +13,86 @@ import { apiClient } from '@/lib/api-client';
 import { usePreviewMode } from '@/hooks/usePreviewMode';
 import { useSelectedFilter } from '@/hooks/useSelectedFilter';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useInfiniteList } from '@/lib/use-infinite-list';
+import { useInfiniteList, type UseInfiniteListResult } from '@/lib/use-infinite-list';
 import { getImageUrl, getLocalizedText } from '@/types/common';
-import type { Activity } from '@/types/activity';
+import type { Activity, ActivityKind } from '@/types/activity';
 import type { Restaurant } from '@/types/restaurant';
 import type { City } from '@/types/location';
 import { NEW_CONCIERGE_CHAT_HREF } from '@/lib/concierge-links';
 
 const MORE_DREAMS_PER_PAGE = 12;
 
-/**
- * Defensive default: if an activity's `kind` is missing/null from the API
- * (should never happen post backend-PR), treat it as a local experience so
- * it still falls into "Activities & Experiences" rather than being silently
- * dropped. Signature journeys (kind=package) now live on their own
- * /signature-journeys page, so anything that isn't a package belongs here.
- */
-function isLocalExperience(activity: Activity): boolean {
-  return activity.kind !== 'package';
+/** One activity grid (packages or experiences) with its own infinite scroll. Hidden when empty. */
+function ActivitySection({
+  items,
+  hasMore,
+  isLoadingMore,
+  sentinelRef,
+  overline,
+  title,
+  cityNameById,
+  testId,
+}: Pick<UseInfiniteListResult<Activity>, 'items' | 'hasMore' | 'isLoadingMore' | 'sentinelRef'> & {
+  overline: string;
+  title: string;
+  cityNameById: Map<number, string>;
+  testId: string;
+}) {
+  const { t } = useLanguage();
+  if (items.length === 0) return null;
+  return (
+    <section
+      className="bg-gray-light px-6 py-16 sm:px-10 lg:px-20 lg:py-20"
+      data-testid={`section-${testId}`}
+    >
+      <div className="mb-12 text-center">
+        <span className="text-[11px] font-semibold tracking-[4px] text-gold">{overline}</span>
+        <h2 className="mt-3 font-primary text-[28px] italic text-green-dark md:text-[36px] lg:text-[42px]">
+          {title}
+        </h2>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {items.map((activity) => (
+          <ActivityCard
+            key={activity.id}
+            activity={activity}
+            cityName={activity.city_id ? cityNameById.get(activity.city_id) : undefined}
+          />
+        ))}
+      </div>
+
+      <div ref={sentinelRef} data-testid={`${testId}-sentinel`} aria-hidden="true" />
+      {isLoadingMore && (
+        <div
+          data-testid={`${testId}-loading-more`}
+          className="flex items-center justify-center gap-3 pt-10 text-[13px] text-gray-text"
+        >
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-green-dark border-t-transparent" />
+          {t('discover.loading_more')}
+        </div>
+      )}
+      {!hasMore && !isLoadingMore && (
+        <p
+          data-testid={`${testId}-no-more`}
+          className="pt-10 text-center text-[13px] text-gray-text"
+        >
+          {t('discover.no_more_results')}
+        </p>
+      )}
+    </section>
+  );
 }
 
+/**
+ * Private Packages (SMA-1097, formerly "More Dreams" — the URL is unchanged):
+ * packages, then private experiences, then restaurants.
+ */
 function MoreDreamsContent() {
   const { t, lang } = useLanguage();
   const { isPreview } = usePreviewMode();
   // `?selected=true` (home "Selected" → View all, SMA-1085): only admin-selected
-  // local experiences, in the backend's admin-chosen order. Restaurants have no
+  // packages and experiences, in the backend's admin-chosen order. Restaurants have no
   // Selected flag, so that section is hidden while the filter is on.
   const { selectedOnly, clearSelected } = useSelectedFilter();
 
@@ -54,35 +109,45 @@ function MoreDreamsContent() {
 
   const cityId = selectedCity?.id;
 
-  // Activities & Restaurants each get their own server-side-paginated infinite
-  // list. The city filter is now a `city_id` query param (NOT a client-side
-  // filter); selecting a city changes the dependency arrays below so both lists
-  // reset to page 1 and re-fetch.
+  // Packages, experiences and restaurants each get their own server-side-paginated
+  // infinite  The city filter is a `city_id` query param; selecting a city
+  // changes the dependency arrays below so every list resets to page 1.
+  const fetchActivities = (kind: ActivityKind) => (page: number) =>
+    apiClient.getActivities({
+      language: lang,
+      kind,
+      include_draft: isPreview,
+      city_id: cityId,
+      selected: selectedOnly || undefined,
+      page,
+      per_page: MORE_DREAMS_PER_PAGE,
+    });
   const {
-    items: localExperiences,
-    total: activitiesTotal,
-    hasMore: activitiesHasMore,
-    isLoading: activitiesLoading,
-    isLoadingMore: activitiesLoadingMore,
-    sentinelRef: activitiesSentinel,
-  } = useInfiniteList<Activity>(
-    (page) =>
-      apiClient
-        .getActivities({
-          language: lang,
-          kind: 'local_experience',
-          include_draft: isPreview,
-          city_id: cityId,
-          selected: selectedOnly || undefined,
-          page,
-          per_page: MORE_DREAMS_PER_PAGE,
-        })
-        // Defensive client-side filter: backend filtering is the source of
-        // truth, but if any package items leak into the local_experience
-        // bucket, drop them — packages now live on /signature-journeys.
-        .then((result) => ({ ...result, items: result.items.filter(isLocalExperience) })),
-    [lang, isPreview, cityId, selectedOnly],
-  );
+    items: packages,
+    total: packagesTotal,
+    hasMore: packagesHasMore,
+    isLoading: packagesLoading,
+    isLoadingMore: packagesLoadingMore,
+    sentinelRef: packagesSentinel,
+  } = useInfiniteList<Activity>(fetchActivities('package'), [
+    lang,
+    isPreview,
+    cityId,
+    selectedOnly,
+  ]);
+  const {
+    items: experiences,
+    total: experiencesTotal,
+    hasMore: experiencesHasMore,
+    isLoading: experiencesLoading,
+    isLoadingMore: experiencesLoadingMore,
+    sentinelRef: experiencesSentinel,
+  } = useInfiniteList<Activity>(fetchActivities('local_experience'), [
+    lang,
+    isPreview,
+    cityId,
+    selectedOnly,
+  ]);
 
   const {
     items: restaurants,
@@ -108,7 +173,7 @@ function MoreDreamsContent() {
   // Load the destination options once on mount. Sourced from the published
   // activity/restaurant catalogs (SMA-247), NOT the global city catalog, so a
   // city ranked beyond that catalog's first page is still offered — and a city
-  // with no local experience and no restaurant never is.
+  // with no activity and no restaurant never is.
   useEffect(() => {
     let cancelled = false;
     apiClient
@@ -136,7 +201,7 @@ function MoreDreamsContent() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const isLoading = activitiesLoading || restaurantsLoading;
+  const isLoading = packagesLoading || experiencesLoading || restaurantsLoading;
 
   const filteredCities = cities.filter((c) =>
     getLocalizedText(c.name).toLowerCase().includes(citySearch.toLowerCase()),
@@ -146,7 +211,7 @@ function MoreDreamsContent() {
     return new Map(cities.map((city) => [city.id, getLocalizedText(city.name)]));
   }, [cities]);
 
-  const hasAnyResults = localExperiences.length > 0 || restaurants.length > 0;
+  const hasAnyResults = packages.length > 0 || experiences.length > 0 || restaurants.length > 0;
 
   return (
     <main className={`min-h-screen bg-gray-light ${isPreview ? 'pt-10' : ''}`}>
@@ -278,8 +343,8 @@ function MoreDreamsContent() {
 
         {selectedCity && (
           <p className="mt-3 text-[13px] text-gray-text">
-            {t('more_dreams.showing')} {activitiesTotal} {t('more_dreams.activities_and')}{' '}
-            {restaurantsTotal} {t('more_dreams.restaurants_in')}{' '}
+            {t('more_dreams.showing')} {packagesTotal + experiencesTotal}{' '}
+            {t('more_dreams.activities_and')} {restaurantsTotal} {t('more_dreams.restaurants_in')}{' '}
             {getLocalizedText(selectedCity.name)}
           </p>
         )}
@@ -288,7 +353,7 @@ function MoreDreamsContent() {
       </section>
 
       {/* Initial loading state — shown only on the very first load (before
-          either grid has any items). Subsequent page loads use the per-grid
+          any grid has items). Subsequent page loads use the per-grid
           "Loading more..." footers. */}
       {isLoading && !hasAnyResults && (
         <section className="bg-gray-light px-6 py-16 sm:px-10 lg:px-20 lg:py-20">
@@ -325,55 +390,28 @@ function MoreDreamsContent() {
         </section>
       )}
 
-      {/* Activities & Experiences Section — hidden when empty */}
-      {localExperiences.length > 0 && (
-        <section
-          className="bg-gray-light px-6 py-16 sm:px-10 lg:px-20 lg:py-20"
-          data-testid="section-activities-experiences"
-        >
-          <div className="mb-12 text-center">
-            <span className="text-[11px] font-semibold tracking-[4px] text-gold">
-              {t('more_dreams.experiences_overline')}
-            </span>
-            <h2 className="mt-3 font-primary text-[28px] italic text-green-dark md:text-[36px] lg:text-[42px]">
-              {selectedOnly
-                ? t('selected_filter.experiences_title')
-                : t('more_dreams.experiences_title')}
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {localExperiences.map((activity) => (
-              <ActivityCard
-                key={activity.id}
-                activity={activity}
-                cityName={
-                  activity.city_id ? (cityNameById.get(activity.city_id) ?? undefined) : undefined
-                }
-              />
-            ))}
-          </div>
-
-          <div ref={activitiesSentinel} data-testid="activities-sentinel" aria-hidden="true" />
-          {activitiesLoadingMore && (
-            <div
-              data-testid="activities-loading-more"
-              className="flex items-center justify-center gap-3 pt-10 text-[13px] text-gray-text"
-            >
-              <div className="h-5 w-5 animate-spin rounded-full border-2 border-green-dark border-t-transparent" />
-              {t('discover.loading_more')}
-            </div>
-          )}
-          {!activitiesHasMore && !activitiesLoadingMore && (
-            <p
-              data-testid="activities-no-more"
-              className="pt-10 text-center text-[13px] text-gray-text"
-            >
-              {t('discover.no_more_results')}
-            </p>
-          )}
-        </section>
-      )}
+      <ActivitySection
+        items={packages}
+        hasMore={packagesHasMore}
+        isLoadingMore={packagesLoadingMore}
+        sentinelRef={packagesSentinel}
+        overline={t('more_dreams.packages_overline')}
+        title={selectedOnly ? t('selected_filter.packages_title') : t('more_dreams.packages_title')}
+        cityNameById={cityNameById}
+        testId="packages"
+      />
+      <ActivitySection
+        items={experiences}
+        hasMore={experiencesHasMore}
+        isLoadingMore={experiencesLoadingMore}
+        sentinelRef={experiencesSentinel}
+        overline={t('more_dreams.experiences_overline')}
+        title={
+          selectedOnly ? t('selected_filter.experiences_title') : t('more_dreams.experiences_title')
+        }
+        cityNameById={cityNameById}
+        testId="activities"
+      />
 
       {/* Restaurants Section */}
       {restaurants.length > 0 && (

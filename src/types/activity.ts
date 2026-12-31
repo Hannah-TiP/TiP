@@ -18,6 +18,8 @@ export interface Activity {
   visit_duration?: MultiLanguageString | null;
   address?: MultiLanguageString | null;
   policies?: Policy[] | null;
+  /** SMA-1097: the Signature Journey that is the same product; its page is shown instead. */
+  signature_journey_id?: number | null;
   schema_version: number;
   created_at?: string | null;
   updated_at?: string | null;

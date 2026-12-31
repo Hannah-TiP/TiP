@@ -38,10 +38,9 @@ export default function HomeSelectedSection() {
         if (!cancelled) setHotels(res.items);
       })
       .catch((error) => console.error('Failed to load selected hotels:', error));
-    // Local experiences only, the same rule as More Dreams: packages (kind=package)
-    // are Signature Journeys and have their own section.
+    // Packages and experiences together (SMA-1097), as on the Private Packages page.
     apiClient
-      .getActivities({ ...params, kind: 'local_experience' })
+      .getActivities(params)
       .then((res) => {
         if (!cancelled) setActivities(res.items);
       })

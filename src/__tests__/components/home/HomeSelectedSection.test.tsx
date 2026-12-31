@@ -54,10 +54,9 @@ describe('HomeSelectedSection (SMA-975)', () => {
 
     await waitFor(() => expect(apiClient.getActivities).toHaveBeenCalled());
     expect(apiClient.getHotels).toHaveBeenCalledWith(expect.objectContaining({ selected: true }));
-    // Local experiences only, like More Dreams; packages are Signature Journeys.
-    expect(apiClient.getActivities).toHaveBeenCalledWith(
-      expect.objectContaining({ selected: true, kind: 'local_experience' }),
-    );
+    // Packages and experiences together (SMA-1097): no kind filter.
+    expect(vi.mocked(apiClient.getActivities).mock.calls[0][0]).toMatchObject({ selected: true });
+    expect(vi.mocked(apiClient.getActivities).mock.calls[0][0]?.kind).toBeUndefined();
   });
 
   it('renders nothing when both lists are empty', async () => {

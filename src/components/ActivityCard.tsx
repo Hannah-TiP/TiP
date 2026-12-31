@@ -5,6 +5,7 @@ import Link from 'next/link';
 import CardTag from '@/components/CardTag';
 import DraftBadge from '@/components/DraftBadge';
 import EntityRatingBadge from '@/components/reviews/EntityRatingBadge';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { getImageUrl, getLocalizedText } from '@/types/common';
 import type { Activity } from '@/types/activity';
 
@@ -13,7 +14,8 @@ interface ActivityCardProps {
   cityName?: string;
 }
 
-function getActivityTag(activity: Activity): string {
+function getActivityTag(activity: Activity, packageLabel: string): string {
+  if (activity.kind === 'package') return packageLabel;
   if (!activity.category) return 'ACTIVITY';
   return activity.category.toUpperCase();
 }
@@ -22,6 +24,7 @@ function getActivityTag(activity: Activity): string {
 // in SMA-209: signature journeys now render via SignatureJourneyCard. The
 // -standard testid suffix is kept so existing test selectors stay stable.
 export default function ActivityCard({ activity, cityName }: ActivityCardProps) {
+  const { t } = useLanguage();
   return (
     <Link
       href={`/activity/${activity.slug}`}
@@ -40,7 +43,7 @@ export default function ActivityCard({ activity, cityName }: ActivityCardProps) 
         />
         <CardTag
           selected={activity.is_selected}
-          label={getActivityTag(activity)}
+          label={getActivityTag(activity, t('more_dreams.package_badge'))}
           testId="activity-pill-standard"
         />
         <DraftBadge status={activity.status} />
