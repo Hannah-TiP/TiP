@@ -230,6 +230,20 @@ export interface AIChatSessionWithTrip {
   trip: Trip;
 }
 
+export type ProductInquiryType = 'activity' | 'restaurant' | 'hotel' | 'signature_journey';
+
+/** SMA-1094: the product page a customer message was started from. */
+export interface ProductInquiryRef {
+  type: ProductInquiryType;
+  id: number;
+}
+
+/** What the backend stores on the message: the ref plus its name and page URL. */
+export interface ProductInquiry extends ProductInquiryRef {
+  name: { en?: string | null; kr?: string | null };
+  url: string;
+}
+
 export interface AIChatMessage {
   id: number;
   user_id: number;
@@ -243,6 +257,7 @@ export interface AIChatMessage {
   // Set on `attachment` messages; `content` is then an optional caption.
   attachment?: ChatAttachment | null;
   sent_at?: string | null;
+  product_inquiry?: ProductInquiry | null;
   // Backend audit field for HUMAN_ASSISTANT (admin takeover) messages. The
   // customer FE intentionally never renders this -- a generic "Concierge
   // Team" badge is shown instead. Kept in the type so other consumers don't
@@ -302,6 +317,8 @@ export interface SendAIChatMessageRequest {
   include_draft?: boolean;
   // SMA-647: set with `message_type: 'attachment'`; `content` is the caption.
   attachment?: ChatAttachment | null;
+  // SMA-1094: with blank `content` the backend writes the message text.
+  product_inquiry?: ProductInquiryRef | null;
 }
 
 export interface SendAIChatMessageData {

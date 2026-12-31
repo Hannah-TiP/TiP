@@ -274,6 +274,56 @@ describe('Concierge — ?new=1 start-a-conversation CTAs (SMA-788)', () => {
     expect(apiClient.sendMessage).not.toHaveBeenCalled();
   });
 
+  it('sends the product inquiry once in the new chat, after stripping the query (SMA-1094)', async () => {
+    searchParamsRef.current = new URLSearchParams('new=1&product_type=activity&product_id=12');
+    vi.mocked(apiClient.listChatSessions).mockResolvedValue([
+      { session: createdSessionFixture, trip: null } as never,
+    ]);
+    const Page = await importPage();
+    render(<Page />);
+
+    await waitFor(() => expect(apiClient.sendMessage).toHaveBeenCalledTimes(1));
+    expect(aiChatUtils.createTripChatSession).toHaveBeenCalledTimes(1);
+    expect(apiClient.sendMessage).toHaveBeenCalledWith(
+      555,
+      expect.objectContaining({
+        content: '',
+        message_type: 'text',
+        product_inquiry: { type: 'activity', id: 12 },
+      }),
+      'en',
+    );
+    expect(replaceMock).toHaveBeenCalledWith('/concierge', { scroll: false });
+    expect(replaceMock.mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(apiClient.sendMessage).mock.invocationCallOrder[0],
+    );
+  });
+
+  it('sends the hotel inquiry in the chat the link names (SMA-1094)', async () => {
+    searchParamsRef.current = new URLSearchParams('trip_id=555&product_type=hotel&product_id=42');
+    vi.mocked(apiClient.listChatSessions).mockResolvedValue([
+      { session: createdSessionFixture, trip: null } as never,
+    ]);
+    const Page = await importPage();
+    render(<Page />);
+
+    await waitFor(() => expect(apiClient.sendMessage).toHaveBeenCalledTimes(1));
+    expect(aiChatUtils.createTripChatSession).not.toHaveBeenCalled();
+    expect(vi.mocked(apiClient.sendMessage).mock.calls[0][1]).toMatchObject({
+      product_inquiry: { type: 'hotel', id: 42 },
+    });
+    expect(replaceMock).toHaveBeenCalledWith('/concierge?trip_id=555', { scroll: false });
+  });
+
+  it('ignores a malformed product and sends nothing (SMA-1094)', async () => {
+    searchParamsRef.current = new URLSearchParams('new=1&product_type=car&product_id=12');
+    const Page = await importPage();
+    render(<Page />);
+
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/concierge', { scroll: false }));
+    expect(apiClient.sendMessage).not.toHaveBeenCalled();
+  });
+
   it('a bare /concierge still resumes the existing session', async () => {
     vi.mocked(apiClient.listChatSessions).mockResolvedValue([existingSession]);
 
