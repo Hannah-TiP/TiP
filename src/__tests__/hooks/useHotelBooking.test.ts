@@ -289,7 +289,7 @@ describe('useHotelBooking — Ask Concierge flow', () => {
     });
 
     expect(spy).toHaveBeenCalledWith({ hotel_id: 42 }, 'en');
-    expect(pushMock).toHaveBeenCalledWith('/concierge?trip_id=88');
+    expect(pushMock).toHaveBeenCalledWith('/concierge?trip_id=88&product_type=hotel&product_id=42');
     spy.mockRestore();
   });
 

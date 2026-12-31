@@ -39,6 +39,7 @@ export async function POST(request: NextRequest, context: { params: Promise<unkn
       sent_at,
       include_draft,
       attachment,
+      product_inquiry,
     } = body;
 
     const response = await fetch(
@@ -61,6 +62,7 @@ export async function POST(request: NextRequest, context: { params: Promise<unkn
           sent_at,
           include_draft,
           attachment,
+          product_inquiry,
         }),
         // A client that navigates away stops reading; the backend still
         // finishes and saves the turn.

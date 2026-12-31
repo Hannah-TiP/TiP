@@ -81,6 +81,7 @@ export async function POST(request: NextRequest, context: { params: Promise<unkn
       sent_at,
       include_draft,
       attachment,
+      product_inquiry,
     } = body;
 
     const response = await fetch(`${API_BASE_URL}/api/v2/ai-chat/trips/${trip_id}/messages`, {
@@ -103,6 +104,7 @@ export async function POST(request: NextRequest, context: { params: Promise<unkn
         include_draft,
         // SMA-647: finalized ChatAttachment for `message_type: 'attachment'`.
         attachment,
+        product_inquiry,
       }),
     });
 

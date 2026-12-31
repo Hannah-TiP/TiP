@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import { productInquiryQuery } from '@/lib/concierge-links';
 import { apiClient } from '@/lib/api-client';
 import { useLanguage } from '@/contexts/LanguageContext';
 
@@ -224,7 +225,9 @@ export function useHotelBooking({
           },
           lang,
         );
-        router.push(`/concierge?trip_id=${bundle.trip.id}`);
+        // SMA-1094: the chat opens with an inquiry about this hotel.
+        const inquiry = productInquiryQuery({ type: 'hotel', id: hotelId });
+        router.push(`/concierge?trip_id=${bundle.trip.id}&${inquiry}`);
       } catch (err) {
         console.error('Failed to create trip from hotel:', err);
         setApiError(t('hotel.booking_error_generic'));

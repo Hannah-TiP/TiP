@@ -156,7 +156,9 @@ describe('HotelDetailIsland — auto-resume after sign-in', () => {
     });
     expect(apiClient.createTripFromHotel).toHaveBeenCalledWith({ hotel_id: 42 }, 'en');
     await waitFor(() => {
-      expect(pushMock).toHaveBeenCalledWith('/concierge?trip_id=88');
+      expect(pushMock).toHaveBeenCalledWith(
+        '/concierge?trip_id=88&product_type=hotel&product_id=42',
+      );
     });
   });
 
