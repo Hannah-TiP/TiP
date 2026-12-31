@@ -244,6 +244,27 @@ describe('DreamHotelsPage — ?selected=true (SMA-1085)', () => {
     expect(navState.replace).toHaveBeenCalledWith('/', { scroll: false });
   });
 
+  it('turns the filter on from the Type options (SMA-1096)', async () => {
+    vi.mocked(apiClient.getHotels).mockResolvedValue(page([hotel(1)]));
+    render(<DreamHotelsPage />);
+    await screen.findByText('Hotel 1');
+
+    fireEvent.click(screen.getByRole('button', { name: /All types/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'TiP Selected' }));
+    expect(navState.replace).toHaveBeenCalledWith('/?selected=true', { scroll: false });
+  });
+
+  it('shows TiP Selected as the current Type and leaves it for a star rating (SMA-1096)', async () => {
+    navState.search = 'selected=true';
+    vi.mocked(apiClient.getHotels).mockResolvedValue(page([hotel(1)]));
+    render(<DreamHotelsPage />);
+    await screen.findByText('Hotel 1');
+
+    fireEvent.click(screen.getByRole('button', { name: /TiP Selected/ }));
+    fireEvent.click(screen.getByRole('button', { name: '5 Star' }));
+    expect(navState.replace).toHaveBeenCalledWith('/', { scroll: false });
+  });
+
   it('does not send selected without the query param', async () => {
     vi.mocked(apiClient.getHotels).mockResolvedValue(page([hotel(1)]));
 

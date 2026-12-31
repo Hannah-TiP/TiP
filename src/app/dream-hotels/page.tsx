@@ -38,6 +38,10 @@ const STAR_RATING_OPTIONS = [
   { value: '4', label: '4 Star' },
 ];
 
+// SMA-1096: the Type option for admin-selected hotels. Its state is the URL's
+// `?selected=true`, not the star rating.
+const SELECTED_TYPE = 'selected';
+
 // Infinite-scroll page size (matches the backend hotels per_page cap).
 const HOTELS_PER_PAGE = 50;
 
@@ -62,10 +66,15 @@ function DreamHotelsContent() {
   const { isPreview } = usePreviewMode();
   // `?selected=true` (home "Selected" → View all, SMA-1085): only admin-selected
   // hotels, in the backend's admin-chosen order.
-  const { selectedOnly, clearSelected } = useSelectedFilter();
+  const { selectedOnly, setSelectedOnly, clearSelected } = useSelectedFilter();
 
   // Filter state
   const [selectedStarRating, setSelectedStarRating] = useState('');
+  const typeOptions = [
+    ...STAR_RATING_OPTIONS,
+    { value: SELECTED_TYPE, label: t('dream_hotels.type_selected') },
+  ];
+  const activeType = selectedOnly ? SELECTED_TYPE : selectedStarRating;
 
   // Unified destination search
   const [destinationSearch, setDestinationSearch] = useState('');
@@ -518,23 +527,23 @@ function DreamHotelsContent() {
                   {t('dream_hotels.hotel_type')}
                 </p>
                 <p className="text-[14px] font-medium text-green-dark">
-                  {STAR_RATING_OPTIONS.find((o) => o.value === selectedStarRating)?.label ||
+                  {typeOptions.find((o) => o.value === activeType)?.label ||
                     t('dream_hotels.all_types')}
                 </p>
               </button>
               {openDropdown === 'type' && (
                 <div className="absolute left-0 top-full z-50 mt-2 w-full rounded-xl bg-white p-2 shadow-xl">
-                  {STAR_RATING_OPTIONS.map((option) => (
+                  {typeOptions.map((option) => (
                     <button
                       key={option.value}
                       onClick={() => {
-                        setSelectedStarRating(option.value);
+                        const pickSelected = option.value === SELECTED_TYPE;
+                        setSelectedStarRating(pickSelected ? '' : option.value);
+                        if (pickSelected !== selectedOnly) setSelectedOnly(pickSelected);
                         setOpenDropdown(null);
                       }}
                       className={`flex w-full items-center rounded-lg px-3 py-2.5 text-left text-[14px] transition-colors hover:bg-gray-50 ${
-                        selectedStarRating === option.value
-                          ? 'font-semibold text-gold'
-                          : 'text-green-dark'
+                        activeType === option.value ? 'font-semibold text-gold' : 'text-green-dark'
                       }`}
                     >
                       {option.label}
