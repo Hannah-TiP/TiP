@@ -7,7 +7,7 @@ import type {
   DeleteAccountResponse,
 } from '@/types/auth';
 import type { Lang } from '@/contexts/LanguageContext';
-import type { Hotel } from '@/types/hotel';
+import type { Hotel, HotelSort } from '@/types/hotel';
 import type { Activity, ActivityKind } from '@/types/activity';
 import type { Restaurant } from '@/types/restaurant';
 import type { SignatureJourney } from '@/types/signatureJourney';
@@ -337,6 +337,8 @@ class ApiClient {
     q?: string;
     /** SMA-975: true = only Selected (Promotion +) hotels. */
     selected?: boolean;
+    /** SMA-1100: absent = the recommended order. */
+    sort?: HotelSort;
     language?: string;
     include_draft?: boolean;
     page?: number;
@@ -350,6 +352,7 @@ class ApiClient {
     if (params?.star_rating) searchParams.set('star_rating', params.star_rating);
     if (params?.q) searchParams.set('q', params.q);
     if (params?.selected !== undefined) searchParams.set('selected', String(params.selected));
+    if (params?.sort) searchParams.set('sort', params.sort);
     if (params?.language) searchParams.set('language', params.language);
     if (params?.include_draft) searchParams.set('include_draft', 'true');
     if (params?.page !== undefined) searchParams.set('page', params.page.toString());
