@@ -837,6 +837,7 @@
   "signature_journey_detail.not_found_body": "The signature journey you're looking for doesn't exist or is no longer available.",
   "dream_hotels.empty_no_match": "No hotels match your filters.",
   "dream_hotels.empty_none": "No hotels available at the moment.",
+  "dream_hotels.type_selected": "TiP Selected",
   "dream_hotels.all_types": "All types",
   "chat.human_takeover_notice": "A human concierge is taking over from here. The AI is paused.",
   "checkout.complete_payment": "Complete payment",
