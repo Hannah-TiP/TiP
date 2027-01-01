@@ -27,6 +27,8 @@ interface ChatInputProps {
    * reject (ApiError for a localized server message) on failure.
    */
   onTranscribeVoice?: (audio: Blob) => Promise<string>;
+  /** SMA-1113: every edit of the message box (true while it has text), and false on send. */
+  onTyping?: (isTyping: boolean) => void;
   isLoading: boolean;
 }
 
@@ -45,6 +47,7 @@ export default function ChatInput({
   onSendMessage,
   onSendAttachment,
   onTranscribeVoice,
+  onTyping,
   isLoading,
 }: ChatInputProps) {
   const { t } = useLanguage();
@@ -107,6 +110,7 @@ export default function ChatInput({
 
   const handleSend = async () => {
     if (!canSend) return;
+    onTyping?.(false);
     if (file && onSendAttachment) {
       setIsUploading(true);
       setErrorKey(null);
@@ -373,7 +377,10 @@ export default function ChatInput({
               ref={textInputRef}
               type="text"
               value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
+              onChange={(e) => {
+                setInputValue(e.target.value);
+                onTyping?.(e.target.value.trim() !== '');
+              }}
               onKeyDown={handleKeyDown}
               placeholder={
                 isTranscribing

@@ -850,6 +850,8 @@
   "dream_hotels.sort_name_desc": "Z–A",
   "dream_hotels.sort_most_reviews": "Most reviews",
   "dream_hotels.sort_reviewed_first": "Reviewed first",
+  "chat.message_read": "Read",
+  "chat.team_typing": "Your concierge is typing",
   "chat.human_takeover_notice": "A human concierge is taking over from here. The AI is paused.",
   "checkout.complete_payment": "Complete payment",
   "checkout.back": "← Back",

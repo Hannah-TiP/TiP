@@ -59,11 +59,29 @@ export function UserAttachmentBody({
   );
 }
 
+/** Time sent, with "Read" once the concierge team has seen it (SMA-1113). */
+function UserMessageMeta({ timestamp, isRead }: { timestamp: string; isRead: boolean }) {
+  const { t } = useLanguage();
+  if (!timestamp && !isRead) return null;
+  return (
+    <span className="font-inter text-[10px] text-gray-400 mr-1 inline-flex gap-1">
+      {isRead && (
+        <span className="text-[#C4956A]" data-testid="message-read">
+          {t('chat.message_read')}
+        </span>
+      )}
+      {timestamp && <span data-testid="message-timestamp">{timestamp}</span>}
+    </span>
+  );
+}
+
 interface MessageBubbleProps {
   message: AIChatMessage;
   isUser: boolean;
   onWidgetSubmit?: (response: AIChatWidgetResponse) => void;
   widgetsDisabled?: boolean;
+  /** SMA-1113: the concierge team has seen this (customer) message. */
+  isRead?: boolean;
 }
 
 export default function MessageBubble({
@@ -71,6 +89,7 @@ export default function MessageBubble({
   isUser,
   onWidgetSubmit,
   widgetsDisabled,
+  isRead = false,
 }: MessageBubbleProps) {
   const { t } = useLanguage();
   const [showHistory, setShowHistory] = useState(false);
@@ -86,14 +105,7 @@ export default function MessageBubble({
     return (
       <div className="flex flex-col items-end gap-1" data-testid="message-user-attachment">
         <UserAttachmentBody attachment={message.attachment ?? null} caption={message.content} />
-        {timestamp && (
-          <span
-            className="font-inter text-[10px] text-gray-400 mr-1"
-            data-testid="message-timestamp"
-          >
-            {timestamp}
-          </span>
-        )}
+        <UserMessageMeta timestamp={timestamp} isRead={isRead} />
       </div>
     );
   }
@@ -138,14 +150,7 @@ export default function MessageBubble({
             </div>
           )}
         </div>
-        {timestamp && (
-          <span
-            className="font-inter text-[10px] text-gray-400 mr-1"
-            data-testid="message-timestamp"
-          >
-            {timestamp}
-          </span>
-        )}
+        <UserMessageMeta timestamp={timestamp} isRead={isRead} />
       </div>
     );
   }

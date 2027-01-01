@@ -486,3 +486,30 @@ describe('MessageList streaming reply (SMA-970)', () => {
     expect(screen.queryByTestId('stream-status')).toBeNull();
   });
 });
+
+describe('typing and read receipts (SMA-1113)', () => {
+  const thread = [
+    makeMessage({ id: 1, role: 'user', content: 'first' }),
+    makeMessage({ id: 2, role: 'user', content: 'second' }),
+    makeMessage({ id: 3, role: 'human_assistant', content: 'reply' }),
+    makeMessage({ id: 4, role: 'user', content: 'third' }),
+  ];
+
+  it('shows Read once, under the newest customer message the team has seen', () => {
+    render(<MessageList messages={thread} isLoading={false} teamReadMessageId={3} />);
+    const read = screen.getAllByTestId('message-read');
+    expect(read).toHaveLength(1);
+    expect(read[0].closest('.items-end')?.textContent).toContain('second');
+  });
+
+  it('shows no receipt when nothing was seen', () => {
+    render(<MessageList messages={thread} isLoading={false} />);
+    expect(screen.queryByTestId('message-read')).toBeNull();
+    expect(screen.queryByTestId('team-typing')).toBeNull();
+  });
+
+  it('shows the team typing with an accessible label', () => {
+    render(<MessageList messages={thread} isLoading={false} isTeamTyping />);
+    expect(screen.getByRole('status', { name: 'chat.team_typing' })).toBeDefined();
+  });
+});

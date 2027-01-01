@@ -19,9 +19,33 @@ interface MessageListProps {
   streamingText?: string;
   /** Localized progress line for a slow step (e.g. "Searching hotels…"). */
   streamStatus?: string | null;
+  /** Newest message id the concierge team has seen (SMA-1113). */
+  teamReadMessageId?: number | null;
+  /** A human concierge is typing right now (SMA-1113). */
+  isTeamTyping?: boolean;
+  /** Whether the newest message is in view (false once scrolled up) — drives "read". */
+  onNearBottomChange?: (isNearBottom: boolean) => void;
 }
 
 const NEAR_BOTTOM_THRESHOLD_PX = 100;
+/** Same monogram as the concierge team's message bubbles. */
+const TEAM_AVATAR_LABEL = 'CT';
+
+function TypingDots() {
+  return (
+    <div className="bg-gray-50 rounded-2xl rounded-tl-sm px-5 py-4" aria-hidden="true">
+      <div className="flex gap-2">
+        {[0, 150, 300].map((delay) => (
+          <div
+            key={delay}
+            className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"
+            style={{ animationDelay: `${delay}ms` }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function MessageList({
   messages,
@@ -33,6 +57,9 @@ export default function MessageList({
   onLoadOlder,
   streamingText = '',
   streamStatus = null,
+  teamReadMessageId = null,
+  isTeamTyping = false,
+  onNearBottomChange,
 }: MessageListProps) {
   const { t } = useLanguage();
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -53,22 +80,27 @@ export default function MessageList({
   const pendingPrependRef = useRef<{ scrollHeight: number; firstId: number | null } | null>(null);
   const [showScrollButton, setShowScrollButton] = useState(false);
 
-  const scrollToBottom = useCallback((behavior: ScrollBehavior) => {
-    messagesEndRef.current?.scrollIntoView({ behavior });
-    isNearBottomRef.current = true;
-    setShowScrollButton(false);
-  }, []);
+  const scrollToBottom = useCallback(
+    (behavior: ScrollBehavior) => {
+      messagesEndRef.current?.scrollIntoView({ behavior });
+      isNearBottomRef.current = true;
+      onNearBottomChange?.(true);
+      setShowScrollButton(false);
+    },
+    [onNearBottomChange],
+  );
 
   const handleScroll = useCallback(() => {
     const el = containerRef.current;
     if (!el) return;
     const nearBottom =
       el.scrollHeight - (el.scrollTop + el.clientHeight) < NEAR_BOTTOM_THRESHOLD_PX;
+    if (nearBottom !== isNearBottomRef.current) onNearBottomChange?.(nearBottom);
     isNearBottomRef.current = nearBottom;
     if (nearBottom) {
       setShowScrollButton(false);
     }
-  }, []);
+  }, [onNearBottomChange]);
 
   const handleLoadOlder = useCallback(() => {
     const el = containerRef.current;
@@ -134,6 +166,13 @@ export default function MessageList({
     }
   }, [streamingText]);
 
+  // Same for the concierge team's typing dots (SMA-1113).
+  useEffect(() => {
+    if (isTeamTyping && isNearBottomRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [isTeamTyping]);
+
   if (messages.length === 0 && !isLoading && !pendingMessage) {
     return (
       <div className="flex-1 overflow-y-auto px-4 md:px-[60px] py-[32px] flex items-center justify-center">
@@ -152,6 +191,12 @@ export default function MessageList({
       break;
     }
   }
+
+  // "Read" shows once, under the newest customer message the team has seen.
+  const readMessageId =
+    teamReadMessageId == null
+      ? null
+      : (messages.findLast((m) => m.role === 'user' && m.id <= teamReadMessageId)?.id ?? null);
 
   return (
     <div className="relative flex-1 min-h-0">
@@ -186,6 +231,7 @@ export default function MessageList({
                 isUser={isUser}
                 onWidgetSubmit={!isUser ? onWidgetSubmit : undefined}
                 widgetsDisabled={!isLastAssistant || isLoading}
+                isRead={message.id === readMessageId}
               />
             </div>
           );
@@ -233,22 +279,21 @@ export default function MessageList({
             <div className="h-8 px-3 rounded-full bg-[#1E3D2F] text-white flex items-center justify-center text-xs font-bold shrink-0 whitespace-nowrap">
               {t('chat.concierge_avatar')}
             </div>
-            <div className="bg-gray-50 rounded-2xl rounded-tl-sm px-5 py-4">
-              <div className="flex gap-2">
-                <div
-                  className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"
-                  style={{ animationDelay: '0ms' }}
-                />
-                <div
-                  className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"
-                  style={{ animationDelay: '150ms' }}
-                />
-                <div
-                  className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"
-                  style={{ animationDelay: '300ms' }}
-                />
-              </div>
+            <TypingDots />
+          </div>
+        )}
+
+        {isTeamTyping && !isLoading && (
+          <div
+            className="flex gap-3"
+            data-testid="team-typing"
+            role="status"
+            aria-label={t('chat.team_typing')}
+          >
+            <div className="w-8 h-8 rounded-full bg-[#C4956A] text-white flex items-center justify-center text-[10px] font-bold shrink-0">
+              {TEAM_AVATAR_LABEL}
             </div>
+            <TypingDots />
           </div>
         )}
 

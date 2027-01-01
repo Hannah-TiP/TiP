@@ -34,6 +34,7 @@ import { ConciergeStreamError, sendConciergeMessage } from '@/lib/concierge-stre
 import { useLanguage, type TranslationKeys } from '@/contexts/LanguageContext';
 import { usePreviewMode } from '@/hooks/usePreviewMode';
 import { useStall } from '@/hooks/useStall';
+import { useChatPresence } from '@/hooks/useChatPresence';
 import {
   emptyMessageStore,
   INITIAL_HISTORY_LIMIT,
@@ -194,6 +195,17 @@ function ConciergeContent() {
   // Lock body scroll while either mobile drawer is open, and close the open
   // drawer on Escape (mirrors the Modal.tsx pattern).
   const anyDrawerOpen = mobileSidebarOpen || mobileTripPanelOpen;
+
+  // SMA-1113: typing + read receipts with the concierge team. A message counts
+  // as read only while it is really in view: tab visible (checked by the
+  // hook), thread at the bottom, no drawer over it.
+  const [isThreadAtBottom, setIsThreadAtBottom] = useState(true);
+  const newestMessageId = messages.length > 0 ? messages[messages.length - 1].id : null;
+  const { team, setTyping } = useChatPresence({
+    tripId: activeTripId,
+    isHumanMode,
+    seenMessageId: isThreadAtBottom && !anyDrawerOpen ? newestMessageId : null,
+  });
   useEffect(() => {
     if (!anyDrawerOpen) return;
     const previousOverflow = document.body.style.overflow;
@@ -805,6 +817,9 @@ function ConciergeContent() {
             onLoadOlder={loadOlderMessages}
             streamingText={streamingText}
             streamStatus={streamStatusLabel}
+            teamReadMessageId={team.last_read_message_id}
+            isTeamTyping={team.typing}
+            onNearBottomChange={setIsThreadAtBottom}
           />
           {activeSession && (
             <RequestHumanCTA
@@ -845,6 +860,7 @@ function ConciergeContent() {
             onSendMessage={(content) => handleSendMessage(content)}
             onSendAttachment={activeSession ? handleSendAttachment : undefined}
             onTranscribeVoice={activeSession ? handleTranscribeVoice : undefined}
+            onTyping={setTyping}
             isLoading={isLoading}
           />
         </div>

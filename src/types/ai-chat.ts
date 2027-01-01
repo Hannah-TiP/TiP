@@ -372,6 +372,19 @@ export interface RequestHumanResponse {
   assistant_message: AIChatMessage | null;
 }
 
+/** Mirrors backend `ChatPresenceUpdate` (SMA-1113): what this side is doing. */
+export interface ChatPresenceUpdate {
+  typing: boolean;
+  last_read_message_id?: number | null;
+}
+
+/** Mirrors backend `ChatPresence` (SMA-1113): the other side's state. */
+export interface ChatPresence {
+  typing: boolean;
+  last_read_message_id: number | null;
+  last_read_at: string | null;
+}
+
 /** Mirrors backend `VoiceTranscription` (SMA-896). */
 export interface VoiceTranscription {
   text: string;
