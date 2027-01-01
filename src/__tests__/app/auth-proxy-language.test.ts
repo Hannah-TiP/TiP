@@ -143,3 +143,16 @@ describe('POST /api/auth/register — 409 account-exists path', () => {
     expect((await response.json()).message).toBe('Email already registered');
   });
 });
+
+describe('sign-up platform (SMA-1105)', () => {
+  it('register identifies itself as web', async () => {
+    vi.clearAllMocks();
+    mockFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve({ success: true }) });
+    const route = ROUTES.find((r) => r.name === 'register')!;
+
+    await register(mockRequest(route.path, route.body) as never);
+
+    const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(init.headers).toEqual(expect.objectContaining({ 'X-Client-Platform': 'web' }));
+  });
+});

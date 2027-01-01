@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { clientPlatformHeader } from '@/lib/client-platform';
 import { languageHeader } from '@/lib/proxy-language';
 
 const API_BASE_URL = process.env.API_BASE_URL;
@@ -12,6 +13,8 @@ export async function POST(request: NextRequest) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        // Recorded as the account's sign-up platform (SMA-1105).
+        ...clientPlatformHeader(),
         ...languageHeader(request),
       },
       body: JSON.stringify({
