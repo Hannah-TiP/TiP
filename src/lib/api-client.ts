@@ -51,6 +51,8 @@ import type {
   RequestHumanResponse,
   ChatAttachment,
   ChatAttachmentUploadCredentials,
+  ChatPresence,
+  ChatPresenceUpdate,
   ChatAttachmentUploadCredentialsRequest,
   FinalizeChatAttachmentRequest,
   VoiceTranscription,
@@ -880,6 +882,15 @@ class ApiClient {
       ),
     );
     return response.data ?? [];
+  }
+
+  /** SMA-1113: report our typing/read state, get the concierge team's back. */
+  async updateChatPresence(tripId: number, update: ChatPresenceUpdate): Promise<ChatPresence> {
+    const response = await this.request<{ data: ChatPresence }>(
+      `/ai-chat/trips/${tripId}/presence`,
+      { method: 'POST', body: JSON.stringify(update) },
+    );
+    return response.data;
   }
 
   async requestHumanConcierge(tripId: number, language?: string): Promise<RequestHumanResponse> {

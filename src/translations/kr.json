@@ -850,6 +850,8 @@
   "dream_hotels.sort_name_desc": "가나다 역순",
   "dream_hotels.sort_most_reviews": "리뷰 많은 순",
   "dream_hotels.sort_reviewed_first": "리뷰 있는 호텔 먼저",
+  "chat.message_read": "읽음",
+  "chat.team_typing": "상담원이 입력 중이에요",
   "chat.human_takeover_notice": "지금부터 상담원이 응대합니다. AI는 일시 중지되었습니다.",
   "checkout.complete_payment": "결제 완료",
   "checkout.back": "← 뒤로",
