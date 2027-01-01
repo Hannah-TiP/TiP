@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { clientPlatformHeader } from '@/lib/client-platform';
 
 const API_BASE_URL = process.env.API_BASE_URL;
 
@@ -16,6 +17,8 @@ export async function POST(request: NextRequest) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        // Recorded as the sign-up platform when this creates an account (SMA-1105).
+        ...clientPlatformHeader(),
         Language: language,
       },
       // auth_code is the OAuth auth-code redirect flow (Google SMA-133,
